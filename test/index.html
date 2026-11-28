@@ -1,0 +1,56 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Second Brain web · tests</title>
+<style>body{font:14px system-ui;background:#111;color:#eee;padding:20px} .ok{color:#8fe0ae} .bad{color:#f79a9a} pre{white-space:pre-wrap}</style></head>
+<body><h1>Sync tests</h1><div id="out"></div><pre id="vector"></pre>
+<script type="module">
+import * as S from '../js/sync.js';
+import * as D from '../js/data.js';
+const out = document.getElementById('out'); const results = [];
+const ok = (name, cond, extra = '') => { results.push([name, !!cond]); out.insertAdjacentHTML('beforeend', `<div class="${cond ? 'ok' : 'bad'}">${cond ? '✓' : '✗'} ${name} ${extra}</div>`); };
+const ids = (doc, k) => doc[k].map((x) => x.id);
+const J = (s) => JSON.parse(s);
+try {
+  // ---- the same merge cases as V49Test (Android) ----
+  let base = J('{"tasks":[{"id":1,"title":"A","done":false},{"id":2,"title":"B","done":false},{"id":3,"title":"C","done":false}],"waterGoal":4000,"myCourses":["CEG","MOS"]}');
+  let phone = J('{"tasks":[{"id":1,"title":"A","done":true},{"id":2,"title":"B","done":false},{"id":4,"title":"D","done":false}],"waterGoal":4000,"myCourses":["CEG","MOS","FM"]}');
+  let tablet = J('{"tasks":[{"id":1,"title":"A","done":false},{"id":2,"title":"B2","done":false},{"id":3,"title":"C","done":false},{"id":5,"title":"E","done":false}],"waterGoal":3500,"myCourses":["CEG"]}');
+  let r = S.mergeDocs(base, phone, tablet);
+  ok('keeps both sides’ edits', JSON.stringify(ids(r, 'tasks')) === '[1,2,5,4]' && r.tasks[0].done && r.tasks[1].title === 'B2' && r.waterGoal === 3500 && JSON.stringify(r.myCourses) === '["CEG","FM"]');
+  base = J('{"tasks":[{"id":1,"title":"A"}],"userName":"M"}');
+  ok('same field: this device wins', S.mergeDocs(base, J('{"tasks":[{"id":1,"title":"A"}],"userName":"Phone"}'), J('{"tasks":[{"id":1,"title":"A"}],"userName":"Tab"}')).userName === 'Phone');
+  ok('edit beats delete', ids(S.mergeDocs(base, J('{"tasks":[],"userName":"M"}'), J('{"tasks":[{"id":1,"title":"A!"}],"userName":"M"}')), 'tasks').join() === '1');
+  ok('delete goes through', ids(S.mergeDocs(base, J('{"tasks":[],"userName":"M"}'), base), 'tasks').length === 0);
+  ok('first sync keeps everything', ids(S.mergeDocs(undefined, J('{"tasks":[{"id":1}]}'), J('{"tasks":[{"id":2}]}')), 'tasks').join() === '2,1');
+  const att = S.mergeDocs(J('{"attendance":{"a":"ATTENDED"}}'), J('{"attendance":{"a":"ATTENDED","b":"MISSED"}}'), J('{"attendance":{"c":"PROXY"}}')).attendance;
+  ok('maps merge per key', Object.keys(att).sort().join() === 'b,c');
+  const log = S.mergeDocs(J('{"companies":[{"id":7,"log":[{"t":100,"x":"Added"}]}]}'), J('{"companies":[{"id":7,"log":[{"t":100,"x":"Added"},{"t":300,"x":"Spoke"}]}]}'),
+    J('{"companies":[{"id":7,"log":[{"t":100,"x":"Added"},{"t":200,"x":"DNA"}]}]}')).companies[0].log.map((e) => e.x).join();
+  ok('company logs merge in time order', log === 'Added,DNA,Spoke', log);
+
+  // ---- encryption: browser round trip, wrong passphrase ----
+  const plain = '{"tasks":[{"id":1,"title":"Call Deloitte ₹ ภาษาไทย"}]}';
+  const enc = await S.encryptDoc(plain, 'correct horse');
+  ok('browser round trip', (await S.decryptDoc(enc, 'correct horse')) === plain && !enc.includes('Deloitte'));
+  let wrong = false; try { await S.decryptDoc(enc, 'nope'); } catch (e) { wrong = e instanceof S.WrongPassphrase; }
+  ok('wrong passphrase caught', wrong);
+
+  // ---- the file the Android app wrote ----
+  const v = await fetch('android-vector.json', { cache: 'no-store' }).then((x) => x.ok ? x.json() : null).catch(() => null);
+  if (v) ok('decrypts the Android app’s file', (await S.decryptDoc(v.file, v.pass)) === v.plain);
+  else ok('android-vector.json present (run the Android tests first)', false);
+
+  // ---- a file for the Android test to decrypt ----
+  const webPlain = '{"tasks":[{"id":2,"title":"Web task ✓ ₹"}],"expenses":[]}';
+  document.getElementById('vector').textContent = JSON.stringify({ pass: 'web-pass-2026', plain: webPlain, file: await S.encryptDoc(webPlain, 'web-pass-2026') });
+
+  // ---- data rules ----
+  ok('deadline words', D.kindOf('CEG quiz') === 'QUIZ' && D.kindOf('MOS end-term exam') === 'EXAM' && D.kindOf('Final placement call') === null && D.kindOf('Submit BM assignment') === 'ASSIGNMENT');
+  ok('repo names', S.repoOf('https://github.com/bharat/secondbrain-data.git') === 'bharat/secondbrain-data' && S.repoOf('secondbrain-data') === null);
+  ok('class key like the phone', D.classKey({ c: 'Marketing of Services (MOS) · S3', d: '2026-11-28', s: 540 }) === '2026-11-28|540|MOS');
+  const doc = D.ensure({}); const t = D.addTask(doc, 'Laundry', 'HEALTH', D.at(D.startOfDay(), 540), false); t.rep = 7; D.toggleTask(doc, t);
+  ok('repeating task makes the next one', doc.tasks.length === 2 && doc.tasks[1].rep === 7 && t.done && t.next === doc.tasks[1].id);
+  D.toggleTask(doc, t); ok('un-ticking removes it again', doc.tasks.length === 1 && !t.done);
+} catch (e) { ok('crashed: ' + e.message, false); }
+window.testResults = results;
+document.title = results.every((x) => x[1]) ? 'PASS' : 'FAIL';
+</script></body></html>
