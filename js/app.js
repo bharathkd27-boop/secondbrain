@@ -1,31 +1,24 @@
 // Second Brain web — login, sync loop and the screens.
-import * as S from './sync.js';
-import * as D from './data.js';
+import * as S from './sync.js?v=5.1.2';
+import * as D from './data.js?v=5.1.2';
+import { $, h, st, toast, modal, closeModal, registry, setHooks } from './core.js?v=5.1.2';
+// v5.1 sections (each registers its screens with core.registry)
+import './timer.js?v=5.1.2';
+import './classes.js?v=5.1.2';
+import './calendar.js?v=5.1.2';
+import './health.js?v=5.1.2';
+import './money.js?v=5.1.2';
+import './thai.js?v=5.1.2';
+import './shelf.js?v=5.1.2';
+import './games.js?v=5.1.2';
+import './review.js?v=5.1.2';
+import './settings.js?v=5.1.2';
+import './news.js?v=5.1.2';
 
-const $ = (sel) => document.querySelector(sel);
-const h = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const app = $('#app');
 
-// ---------------------------------------------------------------- state
-const st = {
-  repo: '', token: '', pass: '', salt: null,
-  doc: null, base: null,
-  syncing: false, lastSync: 0, error: '', tokenProblem: false,
-  view: 'today', demo: false,
-  ui: {},                      // per-screen bits (filters, selections)
-};
 const CFG = 'sb.cfg', DOC = 'sb.doc', BASE = 'sb.base';
 const ls = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} }, del: (k) => { try { localStorage.removeItem(k); } catch {} } };
-
-// ---------------------------------------------------------------- toast with undo
-let toastTimer;
-function toast(msg, undo) {
-  const t = $('#toast');
-  t.innerHTML = `<span>${h(msg)}</span>` + (undo ? '<button class="link" id="undoBtn">Undo</button>' : '');
-  t.classList.add('show');
-  if (undo) $('#undoBtn').onclick = () => { undo(); t.classList.remove('show'); changed(); };
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 5000);
-}
 
 // ---------------------------------------------------------------- login / unlock
 function loginView(msg = '') {
@@ -120,6 +113,7 @@ function changed() {
   clearTimeout(saveTimer); saveTimer = setTimeout(persist, 300);
   if (!st.demo) { clearTimeout(syncTimer); syncTimer = setTimeout(sync, 4000); }
 }
+setHooks(() => changed(), () => render());
 
 async function sync() {
   if (st.demo || !st.token || st.syncing) return;
@@ -153,7 +147,7 @@ function start() {
   clearInterval(pollTimer); pollTimer = setInterval(() => { if (document.visibilityState === 'visible') sync(); }, 60000);
 }
 async function startDemo() {
-  const { sampleDoc } = await import('./demo.js');
+  const { sampleDoc } = await import('./demo.js?v=5.1.2');
   Object.assign(st, { demo: true, doc: D.ensure(sampleDoc()), base: null, repo: 'demo (sample data)' });
   st.view = 'today'; render();
 }
@@ -162,10 +156,14 @@ window.addEventListener('hashchange', () => { if (st.doc) { st.view = location.h
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && st.doc && !st.demo) { clearTimeout(syncTimer); sync(); } });
 
 // ---------------------------------------------------------------- shell
-const NAV = [
+// order in the sidebar; sections from other modules slot in by name
+const ORDER = ['today', 'tasks', 'calendar', 'timer', 'classes', 'pc', 'deadlines', 'news', 'health', 'thai', 'shelf', 'bookmarks', 'notes', 'money', 'journal', 'games', 'review', 'settings'];
+const BASE_NAV = [
   ['today', '🏠', 'Today'], ['tasks', '✅', 'Tasks'], ['pc', '📞', 'PC'], ['deadlines', '📡', 'Deadlines'],
-  ['bookmarks', '🔖', 'Bookmarks'], ['notes', '📝', 'Notes'], ['money', '💸', 'Money'], ['journal', '✍️', 'Journal'],
+  ['bookmarks', '🔖', 'Bookmarks'], ['notes', '📝', 'Notes'], ['journal', '✍️', 'Journal'],
 ];
+const navList = () => [...BASE_NAV, ...registry.nav].filter((n, i, a) => a.findIndex((x) => x[0] === n[0]) === i)
+  .sort((a, b) => ORDER.indexOf(a[0]) - ORDER.indexOf(b[0]));
 function statusHtml() {
   if (st.demo) return `<span class="dot amber"></span> Sample data — <button class="link" data-a="exitDemo">log in</button>`;
   if (st.syncing) return `<span class="dot spin"></span> Syncing…`;
@@ -176,7 +174,9 @@ function renderStatus() { const el = $('#status'); if (el) el.innerHTML = status
 
 function render() {
   if (!st.doc) return;
-  const v = NAV.find((n) => n[0] === st.view) ? st.view : 'today';
+  const NAV = navList();
+  const allViews = { ...VIEWS, ...registry.views };
+  const v = NAV.find((n) => n[0] === st.view) && allViews[st.view] ? st.view : 'today';
   const focus = document.activeElement && document.activeElement.id;
   app.innerHTML = `
   <div class="shell">
@@ -188,17 +188,23 @@ function render() {
         ${st.demo ? '' : `<div class="row gap"><button data-a="syncNow">Sync now</button><button data-a="lock">Lock</button><button data-a="logout" class="ghost">Log out</button></div>`}
       </div>
     </aside>
-    <main class="main">${VIEWS[v]()}</main>
+    <main class="main">${allViews[v]()}</main>
   </div>
   <div id="modal"></div>`;
   if (focus && document.getElementById(focus)) document.getElementById(focus).focus();
+  registry.after[v]?.();       // screens with a canvas / live clock wire themselves up here
 }
 
 // ---------------------------------------------------------------- shared bits
-const chip = (txt, cls = '') => `<span class="chip ${cls}">${h(txt)}</span>`;
+/** PC tag (company / college admin / prep) for PC tasks, subject for curriculum ones. */
+function tagSelect(cat, cur) {
+  const opts = D.tagOptions(st.doc, cat);
+  return opts.length ? `<select name="tag"><option value="">${cat === 'PC' ? 'No PC tag' : 'No subject'}</option>${opts.map(([v, l]) => `<option value="${h(v)}" ${cur === v ? 'selected' : ''}>${h(l)}</option>`).join('')}</select>` : '';
+}
+const chip =(txt, cls = '') => `<span class="chip ${cls}">${h(txt)}</span>`;
 function taskRow(t) {
   const cat = D.CATEGORIES[t.cat] || ['', ''];
-  const meta = [t.due ? (D.isOverdue(t) ? '⚠️ ' : '') + D.dueLabel(t.due, t.hasTime) : null, `${cat[1]} ${cat[0]}`, t.rep ? `🔁 every ${t.rep}d` : null].filter(Boolean).join(' · ');
+  const meta = [t.due ? (D.isOverdue(t) ? '⚠️ ' : '') + D.dueLabel(t.due, t.hasTime) : null, D.tagLabel(st.doc, t.tag) || `${cat[1]} ${cat[0]}`, t.rep ? `🔁 every ${t.rep}d` : null].filter(Boolean).join(' · ');
   return `<div class="item ${t.done ? 'done' : ''}">
     <button class="check ${t.done ? 'on' : ''}" data-a="toggleTask" data-id="${t.id}" title="Done">${t.done ? '✓' : ''}</button>
     <div class="grow"><div>${h(t.title)}</div><div class="muted small">${h(meta)}</div></div>
@@ -269,8 +275,10 @@ const VIEWS = {
     <section class="card">
       <form id="taskForm" class="row gap wrap">
         <input name="title" placeholder="New task" required class="grow">
-        <select name="cat">${Object.entries(D.CATEGORIES).map(([k, [l, e]]) => `<option value="${k}">${e} ${l}</option>`).join('')}</select>
+        <select name="cat" id="taskCat">${Object.entries(D.CATEGORIES).map(([k, [l, e]]) => `<option value="${k}" ${st.ui.tcat === k ? 'selected' : ''}>${e} ${l}</option>`).join('')}</select>
+        ${tagSelect(st.ui.tcat || 'PC', null)}
         <input type="date" name="date"><input type="time" name="time">
+        <select name="rep"><option value="">Doesn’t repeat</option>${[1, 2, 3, 7, 14, 30].map((n) => `<option value="${n}">Every ${n === 1 ? 'day' : n + ' days'}</option>`).join('')}</select>
         <button class="primary">Add</button>
       </form>
     </section>
@@ -348,10 +356,10 @@ const VIEWS = {
     const list = [...st.doc.notes].sort((a, b) => b.time - a.time);
     return `
     <header class="head"><h2>Notes</h2></header>
-    <section class="card"><form id="noteForm"><textarea name="text" rows="3" placeholder="Write a note…" required class="wide"></textarea><div class="row"><span class="grow"></span><button class="primary">Save</button></div></form></section>
+    <section class="card"><form id="noteForm"><textarea name="text" rows="3" placeholder="Write a note…" required class="wide"></textarea><div class="row gap"><select name="tag"><option value="">No subject</option>${D.subjects(st.doc).map(([c]) => `<option value="course:${h(c)}">📚 ${h(c)}</option>`).join('')}</select><span class="grow"></span><button class="primary">Save</button></div></form></section>
     ${list.map((n) => `<section class="card"><div class="row gap"><div class="grow pre">${h(n.text)}</div>
       <button class="icon" data-a="editNote" data-id="${n.id}">✎</button><button class="icon" data-a="deleteNote" data-id="${n.id}">🗑</button></div>
-      <div class="muted small">${h(D.dueLabel(n.time, true))}${n.tag ? ' · ' + h(n.tag) : ''}</div></section>`).join('')}`;
+      <div class="muted small">${h(D.dueLabel(n.time, true))}${n.tag ? ' · ' + h(D.tagLabel(st.doc, n.tag) || n.tag) : ''}</div></section>`).join('')}`;
   },
 
   money() {
@@ -398,13 +406,6 @@ const VIEWS = {
 };
 
 // ---------------------------------------------------------------- modals
-function modal(title, body, onSubmit, extra = '') {
-  $('#modal').innerHTML = `<div class="backdrop" data-a="closeModal"></div><div class="dialog" role="dialog" aria-modal="true"><h3>${h(title)}</h3><form id="mform">${body}<div class="row gap end">${extra}<span class="grow"></span><button type="button" data-a="closeModal">Cancel</button><button class="primary">Save</button></div></form></div>`;
-  const f = $('#mform');
-  f.onsubmit = (e) => { e.preventDefault(); if (onSubmit(new FormData(f)) !== false) { closeModal(); changed(); } };
-  setTimeout(() => f.querySelector('input,textarea,select')?.focus(), 30);
-}
-function closeModal() { const m = $('#modal'); if (m) m.innerHTML = ''; }
 const dateVal = (t) => (t ? D.isoDate(t) : '');
 const timeVal = (t, has) => { if (!t || !has) return ''; const d = new Date(t); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 function whenFrom(date, time) {
@@ -417,8 +418,15 @@ function editTask(t) {
   modal('Edit task', `
     <label>Title<input name="title" value="${h(t.title)}" required></label>
     <label>Category<select name="cat">${Object.entries(D.CATEGORIES).map(([k, [l, e]]) => `<option value="${k}" ${t.cat === k ? 'selected' : ''}>${e} ${l}</option>`).join('')}</select></label>
-    <div class="row gap"><label class="grow">Date<input type="date" name="date" value="${dateVal(t.due)}"></label><label class="grow">Time<input type="time" name="time" value="${timeVal(t.due, t.hasTime)}"></label></div>`,
-  (f) => { const w = whenFrom(f.get('date'), f.get('time')); t.title = String(f.get('title')).trim(); t.cat = f.get('cat'); if (w.due) { t.due = w.due; t.hasTime = w.hasTime; } else { delete t.due; t.hasTime = false; } });
+    ${['PC', 'CURRICULUM'].map((c) => D.tagOptions(st.doc, c).length ? `<label>${c === 'PC' ? 'PC tag (for PC tasks)' : 'Subject (for curriculum tasks)'}<select name="tag_${c}"><option value="">None</option>${D.tagOptions(st.doc, c).map(([v, l]) => `<option value="${h(v)}" ${t.tag === v ? 'selected' : ''}>${h(l)}</option>`).join('')}</select></label>` : '').join('')}
+    <div class="row gap"><label class="grow">Date<input type="date" name="date" value="${dateVal(t.due)}"></label><label class="grow">Time<input type="time" name="time" value="${timeVal(t.due, t.hasTime)}"></label></div>
+    <label>Repeat<select name="rep"><option value="">Doesn’t repeat</option>${[1, 2, 3, 7, 14, 30].map((n) => `<option value="${n}" ${t.rep === n ? 'selected' : ''}>Every ${n === 1 ? 'day' : n + ' days'}</option>`).join('')}${t.rep && ![1, 2, 3, 7, 14, 30].includes(t.rep) ? `<option value="${t.rep}" selected>Every ${t.rep} days</option>` : ''}</select></label>`,
+  (f) => {
+    const w = whenFrom(f.get('date'), f.get('time')); t.title = String(f.get('title')).trim(); t.cat = f.get('cat');
+    if (w.due) { t.due = w.due; t.hasTime = w.hasTime; } else { delete t.due; t.hasTime = false; }
+    const tag = String(f.get('tag_' + t.cat) || ''); if (tag && D.tagFits(t.cat, tag)) t.tag = tag; else delete t.tag;
+    const rep = Number(f.get('rep')) || null; if (rep) { t.rep = rep; if (!t.due) t.due = D.at(D.startOfDay(), 9 * 60); } else delete t.rep;
+  });
 }
 
 function openCompany(c) {
@@ -445,6 +453,13 @@ function openCompany(c) {
       <label>Process date<input type="date" id="pdate" value="${dateVal(c.pdate)}"></label><label>Time<input type="time" id="ptime" value="${timeVal(c.pdate, c.ptime)}"></label>
       <button type="button" data-a="saveCompanyMeta" data-id="${c.id}">Save</button>
     </div>
+    <h4>Contacts <button type="button" class="link" data-a="pocEdit" data-id="${c.id}" data-i="-1">+ Add</button></h4>
+    ${(c.pocs || []).map((p, i) => `<div class="item"><div class="grow"><b>${h(p.n || '(no name)')}</b>${p.r ? ` <span class="muted small">${h(p.r)}</span>` : ''}<div class="muted small">${[p.p ? `<a href="tel:${h(p.p.replace(/[^\d+]/g, ''))}">${h(p.p)}</a>` : '', p.e ? `<a href="mailto:${h(p.e)}">${h(p.e)}</a>` : '', p.x ? h(p.x) : ''].filter(Boolean).join(' · ')}</div></div>
+      <button type="button" class="icon" data-a="pocEdit" data-id="${c.id}" data-i="${i}">✎</button></div>`).join('') || '<p class="muted small">No contacts yet.</p>'}
+    ${(c.pocs || []).some((p) => p.p || p.e) ? `<button type="button" data-a="pocVcf" data-id="${c.id}">Save contact card (.vcf)</button>` : ''}
+    <h4>Tasks for ${h(c.name)}</h4>
+    ${st.doc.tasks.filter((t) => t.tag === 'co:' + c.id && !t.done).map((t) => `<div class="item"><button type="button" class="check" data-a="toggleTask" data-id="${t.id}"></button><div class="grow">${h(t.title)}${t.due ? ` <span class="muted small">${h(D.dueLabel(t.due, t.hasTime))}</span>` : ''}</div></div>`).join('')}
+    <form id="coTask" class="row gap" data-co="${c.id}"><input name="title" placeholder="Add a task for ${h(c.name)}" class="grow" required><input type="date" name="date"><button>Add</button></form>
     <h4>History</h4><div class="log">${log.map((e) => `<div><span class="muted small">${h(D.dueLabel(e.t, true))}</span> ${h(e.x)}${e.w ? ` <span class="muted small">· from ${h(e.w)}</span>` : ''}</div>`).join('')}</div>
     <div class="row"><button type="button" class="ghost danger" data-a="deleteCompany" data-id="${c.id}">Delete company</button></div>
   </div>`;
@@ -523,17 +538,29 @@ document.addEventListener('submit', (e) => {
   const fd = new FormData(f);
   const handlers = {
     quickForm() { quickAdd(String(fd.get('q')), String(fd.get('kind'))); },
-    taskForm() { const w = whenFrom(fd.get('date'), fd.get('time')); D.addTask(doc, String(fd.get('title')), String(fd.get('cat')), w.due, w.hasTime); changed(); },
+    taskForm() {
+      const w = whenFrom(fd.get('date'), fd.get('time')), cat = String(fd.get('cat')), rep = Number(fd.get('rep')) || null;
+      const t = D.addTask(doc, String(fd.get('title')), cat, w.due ?? (rep ? D.at(D.startOfDay(), 9 * 60) : undefined), w.hasTime);
+      const tag = String(fd.get('tag') || ''); if (tag && D.tagFits(cat, tag)) t.tag = tag;
+      if (rep) t.rep = rep;
+      changed();
+    },
     deadlineForm() {
       const kind = String(fd.get('kind')), what = String(fd.get('what')).trim(), w = whenFrom(fd.get('date'), fd.get('time'));
       const title = D.kindOf(what) === kind ? what : `${D.KINDS[kind][0]}: ${what}`;
       D.addTask(doc, title, 'CURRICULUM', w.due, w.hasTime); toast(`📡 ${title} added`); changed();
     },
-    noteForm() { doc.notes.push({ id: D.newId(doc), text: String(fd.get('text')).trim(), time: Date.now() }); changed(); },
+    noteForm() { const n = { id: D.newId(doc), text: String(fd.get('text')).trim(), time: Date.now() }; if (fd.get('tag')) n.tag = String(fd.get('tag')); doc.notes.push(n); changed(); },
+    coTask() {
+      const co = Number(f.dataset.co), w = whenFrom(fd.get('date'), '');
+      const t = D.addTask(doc, String(fd.get('title')), 'PC', w.due, false); t.tag = 'co:' + co;
+      changed(); const c = D.company(doc, co); if (c) openCompany(c);
+    },
     expForm() { const d = D.parseIso(String(fd.get('date'))); const isToday = d === D.startOfDay(); D.addExpense(doc, Number(fd.get('amount')), String(fd.get('what')), String(fd.get('cat')), isToday ? Date.now() : D.at(d, 12 * 60), String(fd.get('src'))); changed(); },
     jotForm() { const day = st.ui.jday || D.startOfDay(); const t = day === D.startOfDay() ? Date.now() : D.at(day, 21 * 60); doc.journal.push({ id: D.newId(doc), t, x: String(fd.get('text')).trim(), d: 0 }); changed(); },
   };
-  if (handlers[f.id]) { e.preventDefault(); handlers[f.id](); }
+  if (registry.forms[f.id]) { e.preventDefault(); registry.forms[f.id](fd, f); }
+  else if (handlers[f.id]) { e.preventDefault(); handlers[f.id](); }
 });
 
 document.addEventListener('input', (e) => {
@@ -577,6 +604,30 @@ document.addEventListener('click', (e) => {
       toast(`${n} chase${n === 1 ? '' : 's'} moved`, () => before.forEach((b) => { const i = doc.companies.findIndex((c) => c.id === b.id); if (i >= 0) doc.companies[i] = b; }));
       changed();
     },
+    pocEdit() {
+      const c = find('companies'); if (!c) return; c.pocs ||= [];
+      const i = Number(el.dataset.i), p = i >= 0 ? c.pocs[i] : { n: '', r: '', p: '', e: '', x: '' };
+      modal(i >= 0 ? 'Edit contact' : `Add a contact at ${c.name}`, `<label>Name<input name="n" value="${h(p.n)}"></label><label>Role<input name="r" value="${h(p.r)}" placeholder="HR, Alumni…"></label>
+        <div class="row gap"><label class="grow">Phone<input name="p" value="${h(p.p)}"></label><label class="grow">Email<input name="e" type="email" value="${h(p.e)}"></label></div><label>Note<input name="x" value="${h(p.x)}"></label>`,
+      (f) => {
+        const v = { n: String(f.get('n')).trim(), r: String(f.get('r')).trim(), p: String(f.get('p')).trim(), e: String(f.get('e')).trim(), x: String(f.get('x')).trim() };
+        if (!v.n && !v.p && !v.e) return false;
+        if (i >= 0) c.pocs[i] = v; else c.pocs.push(v);
+        // the first contact is mirrored into contact / phone, like the phone app does
+        c.contact = c.pocs[0].n; c.phone = c.pocs[0].p || c.pocs[0].e;
+        setTimeout(() => openCompany(c), 30);
+      }, i >= 0 ? `<button type="button" class="ghost danger" data-a="pocDel" data-id="${c.id}" data-i="${i}">Delete</button>` : '');
+    },
+    pocDel() { const c = find('companies'); if (!c) return; c.pocs.splice(Number(el.dataset.i), 1); c.contact = c.pocs[0]?.n || ''; c.phone = c.pocs[0] ? (c.pocs[0].p || c.pocs[0].e) : ''; closeModal(); changed(); openCompany(c); },
+    pocVcf() {
+      const c = find('companies'); if (!c) return;
+      const esc = (s) => String(s || '').replace(/[\\;,]/g, (x) => '\\' + x).replace(/\n/g, '\\n');
+      const tel = (p) => { const d = p.replace(/[^\d+]/g, ''); return /^\d{10}$/.test(d) ? '+91' + d : d; };
+      const cards = (c.pocs || []).filter((p) => p.n || p.p || p.e).map((p) => ['BEGIN:VCARD', 'VERSION:3.0', `FN:${esc(p.n || c.name)}`, `N:${esc(p.n || c.name)};;;;`, `ORG:${esc(c.name)}`,
+        p.r ? `TITLE:${esc(p.r)}` : '', p.p && !p.p.includes('@') ? `TEL;TYPE=CELL:${tel(p.p)}` : '', p.e ? `EMAIL:${esc(p.e)}` : '', p.x ? `NOTE:${esc(p.x)}` : '', 'END:VCARD'].filter(Boolean).join('\r\n'));
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([cards.join('\r\n') + '\r\n'], { type: 'text/vcard' })); a.download = `${c.name.replace(/[^\w ]+/g, '')}.vcf`;
+      document.body.appendChild(a); a.click(); a.remove();
+    },
     addBookmark() { bookmarkDialog(null); },
     editBookmark() { const b = find('bookmarks'); if (b) bookmarkDialog(b); },
     deleteBookmark() { const b = find('bookmarks'); if (!b) return; doc.bookmarks = doc.bookmarks.filter((x) => x !== b); closeModal(); toast('Bookmark deleted', () => doc.bookmarks.push(b)); changed(); },
@@ -593,7 +644,16 @@ document.addEventListener('click', (e) => {
     deleteJot() { const j = find('journal'); if (!j) return; doc.journal = doc.journal.filter((x) => x !== j); toast('Deleted', () => doc.journal.push(j)); changed(); },
   };
   if (acts[a]) { if (el.tagName !== 'A' || a !== 'openLink') e.preventDefault(); acts[a](); }
+  else if (registry.actions[a]) { if (el.tagName !== 'A' && el.type !== 'checkbox') e.preventDefault(); registry.actions[a](el, e); }
 });
+// the task form's tag list follows the category (company / admin / prep for PC, subjects for curriculum)
+registry.actions['change:taskCat'] = (el) => {
+  st.ui.tcat = el.value; el.form.querySelector('select[name=tag]')?.remove();
+  el.insertAdjacentHTML('afterend', tagSelect(el.value, null));
+};
+// inputs that act as they change (sliders, live search) — screens register "input:<id>" actions
+document.addEventListener('input', (e) => { const fn = registry.actions['input:' + e.target.id]; if (fn) fn(e.target, e); });
+document.addEventListener('change', (e) => { const fn = registry.actions['change:' + e.target.id]; if (fn) fn(e.target, e); });
 
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
 

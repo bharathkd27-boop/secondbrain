@@ -25,11 +25,19 @@ The browser version of Second Brain. It syncs with the Android app through your 
 Upload the new files over the old ones in the `secondbrain` repo (Add file → Upload files). GitHub Pages updates
 within a few minutes; refresh the page.
 
-## What's in it
+## What's in it (v5.1)
 
-Today (quick add, due tasks, chases, classes + attendance, deadline radar), Tasks, PC (log calls, stages, process dates,
-move chases), Deadline radar, Bookmarks (tags), Notes, Money, Journal (end-of-day numbers + your notes).
-Reminders, widgets and voice recording stay on Android.
+Today · Tasks (PC tags, subjects, repeats) · Calendar · Timer (projects, suggestions, track a class) · Classes (schedule,
+add / edit, duplicates, attendance with the 13-session / >50% rule, your courses and credits) · PC (log calls, stages,
+process dates, contacts, .vcf, company tasks, move chases) · Deadline radar · Health (water, food with the ICMR–NIN
+healthometer and photos, fasting plans, sleep, mood, habits, routines, Couch-to-5K) · Thai (daily lesson + quiz, tracing,
+guide, letters, my words; audio through the browser's Thai voice) · Shelf (Open Library / TVmaze search) · Bookmarks ·
+Notes (subjects) · Money (accounts, money in, transfers, splits, who owes you, settling up, categories, places) ·
+Journal · Games (the same daily Word, Sudoku, Crossword and Chess as the phone) · Weekly review · Settings (goals, the
+phone's reminder switches, newspaper minutes, backup download).
+
+**Phone only:** reminders / notifications, widgets and the quick-settings tile, fingerprint lock, voice notes, the
+guided run, Record class, importing the timetable PDF, Excel export, the news feed, opening Edzter, sharing into the app.
 
 ## Checking it works
 

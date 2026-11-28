@@ -50,6 +50,28 @@ try {
   const doc = D.ensure({}); const t = D.addTask(doc, 'Laundry', 'HEALTH', D.at(D.startOfDay(), 540), false); t.rep = 7; D.toggleTask(doc, t);
   ok('repeating task makes the next one', doc.tasks.length === 2 && doc.tasks[1].rep === 7 && t.done && t.next === doc.tasks[1].id);
   D.toggleTask(doc, t); ok('un-ticking removes it again', doc.tasks.length === 1 && !t.done);
+  // ---- v5.1: the same daily puzzles and Thai quiz as the phone (written by V51Test) ----
+  const daily = await fetch('android-daily.json', { cache: 'no-store' }).then((x) => x.ok ? x.json() : null).catch(() => null);
+  if (!daily) ok('android-daily.json present (run the Android tests first)', false);
+  else {
+    const G = await import('../js/games.js?v=5.1.2'), T = await import('../js/thai.js?v=5.1.2'), TH = await import('../js/content/thai.js?v=5.1.2');
+    for (const v of daily) {
+      const day = D.parseIso(v.day);
+      ok(`${v.day}: daily word`, G.answerFor(day) === v.word, `${G.answerFor(day)} vs ${v.word}`);
+      ok(`${v.day}: sudoku`, G.sudoku(day).givens.join('') === v.sudoku);
+      const cw = G.crossword(day).entries.map((x) => `${x.num}${x.across ? 'A' : 'D'}:${x.word}@${x.row},${x.col}`);
+      ok(`${v.day}: crossword`, JSON.stringify(cw) === JSON.stringify(v.crossword));
+      const words = T.wordsFor(day, new Set(TH.WORDS.slice(0, 118).map((w) => w.thai)));
+      ok(`${v.day}: Thai words`, JSON.stringify(words.map((w) => w.thai)) === JSON.stringify(v.thaiWords));
+      ok(`${v.day}: Thai quiz`, JSON.stringify(T.quiz(day, words).map((q) => q.options.join('|') + '#' + q.answer)) === JSON.stringify(v.thaiQuiz));
+    }
+  }
+  // tracing score (same rules as the phone's TraceScore)
+  const T2 = await import('../js/thai.js?v=5.1.2');
+  const bar = Array(72 * 72).fill(false); for (let y = 16; y <= 55; y++) for (let x = 34; x <= 37; x++) bar[y * 72 + x] = true;
+  const good = T2.traceScore(bar, [[[35.5, 16], [35.5, 55]]]), half = T2.traceScore(bar, [[[35.5, 16], [35.5, 30]]]);
+  const scrib = T2.traceScore(bar, Array.from({ length: 13 }, (_, i) => [[0, 4 + i * 6], [71, 4 + i * 6]]));
+  ok('tracing: good / half / scribble', good.coverage >= 0.6 && good.accuracy >= 0.7 && half.coverage < 0.6 && scrib.accuracy < 0.7, JSON.stringify({ good, half, scrib }));
 } catch (e) { ok('crashed: ' + e.message, false); }
 window.testResults = results;
 document.title = results.every((x) => x[1]) ? 'PASS' : 'FAIL';

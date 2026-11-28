@@ -1,0 +1,118 @@
+[
+ {
+  "crossword": [
+   "1A:POEM@0,0",
+   "3A:OWL@1,3",
+   "5A:VENDOR@3,1",
+   "8A:PANEER@6,3",
+   "2D:MOON@0,3",
+   "4D:THEORY@2,8",
+   "6D:DREAM@3,4",
+   "7D:BEAR@5,6"
+  ],
+  "thaiQuiz": [
+   "go straight|fun|zero (0)|expensive#1",
+   "stop|tired|to write|go straight#1",
+   "tea|old (things)|a little|to listen#1",
+   "water|beautiful|to listen|to understand#3",
+   "two (2)|difficult|to buy|five (5)#1"
+  ],
+  "sudoku": "050803109003000500079020030410936002000000903030000406000715084005000001340200000",
+  "day": "2026-11-29",
+  "word": "level",
+  "thaiWords": [
+   "สนุก",
+   "เหนื่อย",
+   "เก่า",
+   "เข้าใจ",
+   "ยาก"
+  ]
+ },
+ {
+  "crossword": [
+   "3A:TROPHY@1,0",
+   "5A:MERGER@4,3",
+   "8A:COPPER@8,0",
+   "1D:ORBIT@0,1",
+   "2D:FABLE@0,7",
+   "4D:POEM@1,3",
+   "6D:EAGLE@4,4",
+   "7D:GOA@4,6"
+  ],
+  "thaiQuiz": [
+   "name|fun|to read|car / vehicle#1",
+   "expensive|old (things)|tired|father#2",
+   "to write|to eat|how|to sell#2",
+   "right|hundred (100)|to speak|new#1",
+   "to sell|yes / that's right|go straight|to come#1"
+  ],
+  "sudoku": "950007043730806090100430500000090007000670030009001020000003000207040310840010200",
+  "day": "2026-12-01",
+  "word": "court",
+  "thaiWords": [
+   "สนุก",
+   "เหนื่อย",
+   "ยังไง",
+   "ร้อย",
+   "ใช่"
+  ]
+ },
+ {
+  "crossword": [
+   "3A:MUMBAI@1,1",
+   "5A:DATA@3,0",
+   "6A:BISHOP@5,3",
+   "1D:KURTA@0,2",
+   "2D:CANVAS@0,5",
+   "4D:MAYOR@2,7",
+   "5D:DAL@3,0",
+   "6D:BOND@5,3"
+  ],
+  "thaiQuiz": [
+   "small|to walk|beautiful|fun#3",
+   "tired|thousand (1,000)|what|coffee#0",
+   "to buy|to write|spicy|to read#1",
+   "we|hundred (100)|polite ending (said by women)|question word for yes/no questions#1",
+   "beautiful|hello / goodbye|well / fine|difficult#0"
+  ],
+  "sudoku": "000000001004236009093100000000010340001500000540973100407090010000407860038650000",
+  "day": "2027-01-15",
+  "word": "fifty",
+  "thaiWords": [
+   "สนุก",
+   "เหนื่อย",
+   "เขียน",
+   "ร้อย",
+   "สวย"
+  ]
+ },
+ {
+  "crossword": [
+   "3A:JURY@1,4",
+   "5A:LEAN@3,0",
+   "6A:HOCKEY@5,0",
+   "8A:IDLI@7,4",
+   "1D:SUPPLY@0,5",
+   "2D:MYTH@0,7",
+   "4D:MEMO@2,1",
+   "7D:EPIC@5,4"
+  ],
+  "thaiQuiz": [
+   "student|never mind / it's OK|fun|vegetables#2",
+   "to sleep / lie down|tired|yesterday|where#1",
+   "thank you|bathroom / toilet|what|big#2",
+   "slow|hundred (100)|yesterday|coffee#0",
+   "go straight|goodbye (for a long time)|younger sibling|time#2"
+  ],
+  "sudoku": "003542006009080000200607430000070924007050003910300007004900700006408000000025008",
+  "day": "2027-06-30",
+  "word": "threw",
+  "thaiWords": [
+   "สนุก",
+   "เหนื่อย",
+   "อะไร",
+   "ช้า",
+   "น้อง"
+  ]
+ }
+]

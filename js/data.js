@@ -78,6 +78,31 @@ export function toggleTask(doc, t) {
 }
 export const isOverdue = (t) => !t.done && t.due && (t.hasTime ? t.due < now() : t.due < startOfDay());
 
+// ---------- tags (PcTag / SubjectTag on the phone) ----------
+/** Subjects you take: your course list plus anything on the schedule. */
+export function subjects(doc) {
+  const names = new Map(); for (const c of doc.classes || []) { const k = code(c.c); if (!names.has(k)) names.set(k, c.c.split(' · ')[0].replace(/\s*\([A-Z][A-Z0-9&]{1,7}\)\s*$/, '').trim()); }
+  const codes = [...new Set([...(doc.myCourses || []), ...names.keys()].map((x) => x.trim()).filter(Boolean).map((x) => x.toUpperCase() === x ? x : x))];
+  const seen = new Set(), out = [];
+  for (const c of codes) { if (seen.has(c.toUpperCase())) continue; seen.add(c.toUpperCase()); out.push([c, names.get(c) || c]); }
+  return out.sort((a, b) => a[0].localeCompare(b[0]));
+}
+export function tagLabel(doc, tag) {
+  if (!tag) return null;
+  if (tag === 'ADMIN') return '🗂️ College admin';
+  if (tag === 'PREP') return '🎯 Placement prep';
+  if (tag.startsWith('course:')) return '📚 ' + tag.slice(7);
+  if (tag.startsWith('co:')) { const c = (doc.companies || []).find((x) => String(x.id) === tag.slice(3)); return c ? '🏢 ' + c.name : null; }
+  return null;
+}
+/** Tags that fit a category: PC tags on PC tasks, subjects on curriculum ones (Store.tagFits). */
+export function tagOptions(doc, cat) {
+  if (cat === 'PC') return [['ADMIN', 'College admin'], ['PREP', 'Placement prep'], ...(doc.companies || []).filter((c) => !stage(c.stage).closed).map((c) => ['co:' + c.id, c.name])];
+  if (cat === 'CURRICULUM') return subjects(doc).map(([c, n]) => ['course:' + c, n === c ? c : `${c} · ${n}`]);
+  return [];
+}
+export const tagFits = (cat, tag) => (tag && tag.startsWith('course:') ? cat === 'CURRICULUM' : cat === 'PC');
+
 // ---------- classes / attendance ----------
 export function code(course) {
   const m = [...course.matchAll(/\(([A-Z][A-Z0-9&]{1,7})\)/g)].pop();

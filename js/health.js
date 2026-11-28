@@ -1,0 +1,269 @@
+// Health: water, food (healthometer), fasting, sleep, mood, habits, routines, Couch-to-5K — the phone's rules and data.
+import { st, h, register, changed, render, toast, modal, closeModal } from './core.js?v=5.1.2';
+import * as D from './data.js?v=5.1.2';
+import { FOODS, WORSE, BETTER } from './content/foods.js?v=5.1.2';
+
+// ---------------- healthometer (Healthometer.kt) ----------------
+const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const KEYS = FOODS.flatMap((r) => r.keys.map((k) => ({ text: k, ref: r, rx: new RegExp('(?<![a-z])' + esc(k) + '(?:s|es)?(?![a-z])', 'g') }))).sort((a, b) => b.text.length - a.text.length);
+const wordRx = (w) => new RegExp('(?<![a-z])' + esc(w) + '(?![a-z])');
+const memo = new Map();
+export function foodMatch(text) {
+  if (memo.has(text)) return memo.get(text);
+  const lower = text.toLowerCase(), hits = [];
+  const cutRx = /[,;/+&\n]|\band\b|\baur\b/g; let start = 0, m; const segs = [];
+  while ((m = cutRx.exec(lower))) { segs.push([start, lower.slice(start, m.index)]); start = m.index + m[0].length; }
+  segs.push([start, lower.slice(start)]);
+  for (const [off, item] of segs) {
+    const taken = new Array(item.length).fill(false), found = [];
+    for (const k of KEYS) { k.rx.lastIndex = 0; let x; while ((x = k.rx.exec(item))) { const a = x.index, b = a + x[0].length; let clash = false; for (let i = a; i < b; i++) if (taken[i]) clash = true; if (!clash) { for (let i = a; i < b; i++) taken[i] = true; found.push([k, a, b]); } } }
+    for (const [k, a, b] of found) {
+      const rest = item.slice(0, a) + item.slice(b);
+      let s = k.ref.score;
+      if (WORSE.some((w) => wordRx(w).test(rest) && !k.text.includes(w))) s -= 1;
+      if (BETTER.some((w) => wordRx(w).test(rest) && !k.text.includes(w))) s += 1;
+      hits.push({ ref: k.ref, score: Math.min(5, Math.max(1, s)), at: off + a });
+    }
+  }
+  const out = hits.sort((a, b) => a.at - b.at).filter((x, i, arr) => arr.findIndex((y) => y.ref.name === x.ref.name) === i);
+  memo.set(text, out); return out;
+}
+export const foodScore = (e) => e.r ?? (() => { const m = foodMatch(e.x); return m.length ? m.reduce((s, x) => s + x.score, 0) / m.length : null; })();
+const band = (s) => (s >= 3.5 ? ['Healthy', '🟢', 'green'] : s >= 2.5 ? ['Average', '🟡', 'amber'] : ['Unhealthy', '🔴', 'red']);
+
+// ---------------- fasting (Fasting.kt) ----------------
+const PLANS = [10, 12, 13, 14, 16, 18, 20];
+const ZERO = ['black coffee', 'americano', 'espresso', 'long black', 'green tea', 'black tea', 'herbal tea', 'lemon tea', 'plain water', 'warm water', 'hot water', 'soda water', 'sparkling water', 'lemon water', 'jeera water', 'ajwain water', 'water'];
+const ALLOWED = /\b(no|without|zero|less)\s+(sugar|milk|cream)\b|\b(sugar[\s-]?free|sugarless|unsweetened|plain|hot|iced|cold|a|an|of|cups?|glass(es)?|mugs?|ml|small|large|big|double|single|shots?|strong)\b|\d+/g;
+const CAL = /\b(sugar|milk|cream|honey|jaggery|gur|syrup|butter|ghee|creamer)\b/;
+const splitFood = (t) => t.split(/[,+]/).map((x) => x.trim()).filter(Boolean);
+function zeroCal(item) {
+  const t = item.toLowerCase().trim(), drink = ZERO.find((z) => new RegExp('(?<![a-z])' + esc(z) + '(?![a-z])').test(t));
+  if (!drink) return false;
+  const rest = t.replace(drink, ' ').replace(ALLOWED, ' ');
+  if (CAL.test(rest)) return false;
+  return !/[a-z]/i.test(rest.replace(/\b(with|and)\b/g, ' '));
+}
+const breaksFast = (text) => { const p = splitFood(text); return !p.length || p.some((x) => !zeroCal(x)); };
+function endFast(doc, at = Date.now()) {
+  const s = doc.fastStart; if (s == null) return;
+  doc.fasts.push({ s, e: at }); delete doc.fastStart;
+  if (at - s >= (doc.fastHours ?? 16) * 3600000) doc.eatStart = at; else delete doc.eatStart;
+}
+const fastStreak = (doc) => { const goal = (doc.fastHours ?? 16) * 3600000; let n = 0; for (const f of [...doc.fasts].sort((a, b) => b.e - a.e)) { if (f.e - f.s >= goal) n++; else break; } return n; };
+
+// ---------------- running plan (C25K.kt) ----------------
+const seg = (run, sec) => ({ run, sec }), rep = (n, ...s) => Array.from({ length: n }, () => s).flat();
+function core(wk, d) {
+  switch (wk) {
+    case 1: return rep(8, seg(1, 60), seg(0, 90)); case 2: return rep(6, seg(1, 90), seg(0, 120));
+    case 3: return rep(2, seg(1, 90), seg(0, 90), seg(1, 180), seg(0, 180));
+    case 4: return [seg(1, 180), seg(0, 90), seg(1, 300), seg(0, 150), seg(1, 180), seg(0, 90), seg(1, 300)];
+    case 5: return d === 1 ? [seg(1, 300), seg(0, 180), seg(1, 300), seg(0, 180), seg(1, 300)] : d === 2 ? [seg(1, 480), seg(0, 300), seg(1, 480)] : [seg(1, 1200)];
+    case 6: return d === 1 ? [seg(1, 300), seg(0, 180), seg(1, 480), seg(0, 180), seg(1, 300)] : d === 2 ? [seg(1, 600), seg(0, 180), seg(1, 600)] : [seg(1, 1320)];
+    case 7: return [seg(1, 1500)]; case 8: return [seg(1, 1680)]; default: return [seg(1, 1800)];
+  }
+}
+const SESSIONS = [];
+for (let wk = 1; wk <= 9; wk++) for (let d = 1; d <= 3; d++) {
+  const raw = [seg(0, 300), ...core(wk, d), seg(0, 300)], merged = [];
+  for (const s of raw) { const l = merged[merged.length - 1]; if (l && l.run === s.run) l.sec += s.sec; else merged.push({ ...s }); }
+  const runs = merged.slice(1, -1).filter((x) => x.run);
+  SESSIONS.push({ id: `W${wk}D${d}`, wk, d, segs: merged, summary: runs.length === 1 ? `Run ${runs[0].sec / 60} min non-stop` : `${runs.length} runs · ${Math.round(runs.reduce((s, x) => s + x.sec, 0) / 60)} min running total` });
+}
+
+// ---------------- helpers ----------------
+const MEALS = { BREAKFAST: ['Breakfast', '🍳'], LUNCH: ['Lunch', '🍛'], SNACK: ['Evening snack', '🥪'], DINNER: ['Dinner', '🍲'], BEVERAGE: ['Beverage', '🧋'] };
+const MOODS = { GREAT: ['😄', 'Great', 5], GOOD: ['🙂', 'Good', 4], CALM: ['😌', 'Calm', 4], OKAY: ['😐', 'Okay', 3], TIRED: ['😴', 'Tired', 2], STRESSED: ['😤', 'Stressed', 2], LOW: ['😔', 'Low', 2], SAD: ['😢', 'Sad', 1], ANGRY: ['😠', 'Angry', 1] };
+const SLEEPQ = ['', '😫 Awful', '🥱 Poor', '😐 Okay', '🙂 Good', '🤩 Great'];
+const iso = (t) => D.isoDate(t), dow = (t) => ((new Date(t).getDay() + 6) % 7) + 1;
+const litres = (ml) => (ml / 1000).toFixed(2).replace(/\.?0+$/, '') + ' L';
+const hmFmt = (min) => (min >= 60 ? `${Math.floor(min / 60)}h ${String(min % 60).padStart(2, '0')}m` : `${min}m`);
+const dueOn = (hb, day) => !(hb.s && iso(day) < hb.s) && (!(hb.d || []).length || hb.d.includes(dow(day)));
+const habitDone = (doc, hb, day) => doc.habitChecks.includes(`${iso(day)}|${hb.id}`);
+function habitStreak(doc, hb) {
+  let d = D.startOfDay(); if (!dueOn(hb, d) || !habitDone(doc, hb, d)) d = D.addDays(d, -1);
+  let n = 0, g = 0; while ((!hb.s || iso(d) >= hb.s) && g++ < 3700) { if (dueOn(hb, d)) { if (habitDone(doc, hb, d)) n++; else break; } d = D.addDays(d, -1); }
+  return n;
+}
+const stepDone = (doc, r, i, day = D.startOfDay()) => doc.routineChecks.includes(`${iso(day)}|${r.id}|${i}`);
+function routineStreak(doc, r) {
+  const done = (d) => r.steps.every((_, i) => stepDone(doc, r, i, d));
+  let d = D.startOfDay(); if (!done(d)) d = D.addDays(d, -1); let n = 0; while (done(d) && n < 3650) { n++; d = D.addDays(d, -1); } return n;
+}
+function ensureHealth(doc) {
+  for (const k of ['water', 'food', 'fasts', 'sleeps', 'moods', 'habits', 'habitChecks', 'routines', 'routineChecks', 'runs']) if (!Array.isArray(doc[k])) doc[k] = [];
+}
+
+const TABS = [['water', '💧 Water'], ['food', '🍽 Food'], ['fast', '⏳ Fast'], ['sleep', '🌙 Sleep'], ['mood', '💜 Mood'], ['habits', '🔥 Habits'], ['routines', '✨ Routines'], ['run', '🏃 Run']];
+
+function view() {
+  const doc = st.doc; ensureHealth(doc);
+  const tab = st.ui.htab || 'water';
+  const head = `<header class="head"><h2>Health</h2></header><div class="seg wrap">${TABS.map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" data-a="hTab" data-v="${k}">${l}</button>`).join('')}</div>`;
+  return head + ({ water, food, fast, sleep, mood, habits, routines, run }[tab] || water)(doc);
+}
+
+function water(doc) {
+  const today = D.startOfDay(), goal = doc.waterGoal ?? 4000;
+  const have = doc.water.filter((w) => D.startOfDay(w.t) === today).reduce((s, w) => s + w.ml, 0);
+  const week = [6, 5, 4, 3, 2, 1, 0].map((i) => { const d = D.addDays(today, -i); return [d, doc.water.filter((w) => D.startOfDay(w.t) === d).reduce((s, w) => s + w.ml, 0)]; });
+  return `<section class="card"><div class="row gap"><span class="big grow">${litres(have)} <span class="muted small">of ${litres(goal)}</span></span><button data-a="hWaterUndo">Undo</button></div>
+    <div class="bar1"><i style="width:${Math.min(100, have * 100 / goal)}%"></i></div>
+    <div class="chips">${[150, 250, 500, 750, 1000].map((ml) => `<button class="chipb" data-a="hWater" data-v="${ml}">+${ml} ml</button>`).join('')}</div></section>
+  <section class="card"><h3>Last 7 days</h3><div class="weekbars">${week.map(([d, ml]) => `<div><i style="height:${Math.min(100, ml * 100 / goal)}%" class="${ml >= goal ? 'ok' : ''}"></i><small>${new Date(d).toLocaleDateString('en-IN', { weekday: 'narrow' })}</small></div>`).join('')}</div>
+    <p class="muted small">Water reminders pop up on the phone (at most every 2 hours).</p></section>`;
+}
+
+function food(doc) {
+  const day = st.ui.fday || D.startOfDay(), list = doc.food.filter((f) => D.startOfDay(f.t) === day).sort((a, b) => a.t - b.t);
+  const scores = list.map(foodScore).filter((x) => x != null), avg = scores.length ? scores.reduce((a, b) => a + b, 0) / scores.length : null;
+  return `<section class="card"><div class="row gap"><button data-a="hFday" data-v="-1">‹</button><b class="grow center">${h(D.dayLabel(day))}</b><button data-a="hFday" data-v="1" ${day >= D.startOfDay() ? 'disabled' : ''}>›</button></div>
+    ${avg != null ? `<p class="center">Healthometer today: <b>${band(avg)[1]} ${band(avg)[0]}</b> (${avg.toFixed(1)}/5)</p>` : ''}
+    <form id="hFood" class="row gap wrap"><select name="m">${Object.entries(MEALS).map(([k, [l, e]]) => `<option value="${k}" ${k === mealNow() ? 'selected' : ''}>${e} ${l}</option>`).join('')}</select>
+      <input name="x" placeholder="What did you have? e.g. roti, dal, salad" required class="grow"><button class="primary">Log</button></form>
+    ${doc.fastStart != null ? '<p class="muted small">You’re fasting — logging food (other than black coffee, plain tea or water) ends the fast.</p>' : ''}</section>
+  ${Object.entries(MEALS).map(([k, [l, e]]) => { const ms = list.filter((f) => f.m === k); return ms.length ? `<section class="card"><h3>${e} ${l}</h3>${ms.map((f) => { const s = foodScore(f), ref = foodMatch(f.x)[0]?.ref;
+      // web: no food photos (keeps the site small enough to upload) — the dish's emoji instead
+      return `<div class="item"><span class="emoji">${ref?.emoji || e}</span><div class="grow"><div>${h(f.x)}${f.ml ? ` · ${f.ml} ml` : ''}</div><div class="muted small">${D.fmtTime(f.t)}${s != null ? ` · ${band(s)[1]} ${band(s)[0]}` : ''}</div></div><button class="icon" data-a="hFoodDel" data-id="${f.id}">🗑</button></div>`; }).join('')}</section>` : ''; }).join('')}
+  <p class="muted small">Ratings follow ICMR–NIN Dietary Guidelines for Indians (2024). Meal reminders are on the phone.</p>`;
+}
+function mealNow() { const hr = new Date().getHours(); return hr < 11 ? 'BREAKFAST' : hr < 16 ? 'LUNCH' : hr < 19 ? 'SNACK' : 'DINNER'; }
+
+function fast(doc) {
+  const hrs = doc.fastHours ?? 16, goal = hrs * 3600000, now = Date.now();
+  let main;
+  if (doc.fastStart != null) {
+    const el = now - doc.fastStart;
+    main = `<div class="center"><div class="big" id="fastClock">${D.fmtSpan(el)}</div><p class="muted">of ${hrs}h · goal ${D.fmtTime(doc.fastStart + goal)}</p><div class="bar1"><i style="width:${Math.min(100, el * 100 / goal)}%"></i></div></div>
+      <div class="row gap end"><button data-a="hFastCancel" class="ghost">Cancel fast</button><button class="primary" data-a="hFastEnd">${el >= goal ? 'End fast 🎉' : 'End fast early'}</button></div>`;
+  } else if (doc.eatStart != null && now - doc.eatStart < (24 - hrs) * 3600000) {
+    const left = doc.eatStart + (24 - hrs) * 3600000 - now;
+    main = `<p class="center">🍽 Eating window open · <b>${D.fmtSpan(left)}</b> left (fast starts ${D.fmtTime(doc.eatStart + (24 - hrs) * 3600000)})</p><div class="row end"><button class="primary" data-a="hFastStart">Start fast now</button></div>`;
+  } else main = `<p class="center">Not fasting. ${fastStreak(doc) ? `🔥 ${fastStreak(doc)} completed in a row.` : 'Pick a plan, finish your last meal, and tap Start.'}</p><div class="row end"><button class="primary" data-a="hFastStart">Start fast</button></div>`;
+  return `<section class="card">${main}</section>
+  <section class="card"><h3>Plan</h3><div class="chips">${PLANS.map((p) => `<button class="chipb ${p === hrs ? 'on' : ''}" data-a="hPlan" data-v="${p}">${p}:${24 - p}</button>`).join('')}</div>
+    <p class="muted small">The eating window opens only after a completed fast. Black coffee, plain tea and water don’t break a fast.</p></section>
+  <section class="card"><h3>Recent fasts</h3>${[...doc.fasts].sort((a, b) => b.e - a.e).slice(0, 10).map((f) => `<div class="item"><div class="grow">${h(D.dueLabel(f.s, true))}</div><b>${D.fmtSpan(f.e - f.s)}</b>${f.e - f.s >= goal ? '✅' : ''}</div>`).join('') || '<p class="muted">None yet.</p>'}</section>`;
+}
+
+function sleep(doc) {
+  const goal = doc.sleepGoal ?? 450, today = D.startOfDay();
+  const last7 = doc.sleeps.filter((s) => D.startOfDay(s.w) > D.addDays(today, -7));
+  const mins = (s) => Math.max(0, Math.round((s.w - s.b) / 60000));
+  const avg = last7.length ? Math.round(last7.reduce((a, s) => a + mins(s), 0) / last7.length) : null;
+  const debt = last7.reduce((a, s) => a + Math.max(0, goal - mins(s)), 0);
+  return `<section class="card"><div class="row gap wrap"><span class="big grow">${avg != null ? hmFmt(avg) : '—'} <span class="muted small">7-night average · goal ${hmFmt(goal)}</span></span>${debt ? `<span class="pill amber">${hmFmt(debt)} short this week</span>` : ''}</div>
+    <form id="hSleep" class="row gap wrap"><label>Bed<input type="datetime-local" name="b" value="${dtl(D.at(D.addDays(today, -1), doc.bedtime ?? 1410))}" required></label>
+      <label>Woke<input type="datetime-local" name="w" value="${dtl(D.at(today, 7 * 60))}" required></label>
+      <label>Felt<select name="q">${[5, 4, 3, 2, 1].map((q) => `<option value="${q}" ${q === 3 ? 'selected' : ''}>${SLEEPQ[q]}</option>`).join('')}</select></label>
+      <input name="n" placeholder="Note (optional)" class="grow"><button class="primary">Log night</button></form></section>
+  <section class="card"><h3>Nights</h3>${[...doc.sleeps].sort((a, b) => b.w - a.w).slice(0, 14).map((s) => `<div class="item"><div class="grow"><div>${h(D.dayLabel(s.w))} · ${hmFmt(mins(s))}</div><div class="muted small">${D.fmtTime(s.b)} → ${D.fmtTime(s.w)} · ${SLEEPQ[s.q || 3]}${s.n ? ' · ' + h(s.n) : ''}</div></div><button class="icon" data-a="hSleepDel" data-id="${s.id}">🗑</button></div>`).join('') || '<p class="muted">No nights logged yet.</p>'}</section>`;
+}
+const dtl = (t) => { const d = new Date(t); const p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
+
+function mood(doc) {
+  const week = doc.moods.filter((m) => m.t >= D.addDays(D.startOfDay(), -6));
+  const avg = week.length ? week.reduce((a, m) => a + (MOODS[m.m]?.[2] || 3), 0) / week.length : null;
+  return `<section class="card"><h3>How are you feeling?${avg != null ? ` <span class="muted small">7-day average ${avg.toFixed(1)}/5</span>` : ''}</h3>
+    <form id="hMood"><div class="chips">${Object.entries(MOODS).map(([k, [e, l]]) => `<label class="chipb"><input type="radio" name="m" value="${k}" required> ${e} ${l}</label>`).join('')}</div>
+    <div class="row gap"><input name="n" placeholder="What’s behind it? (optional)" class="grow"><button class="primary">Save</button></div></form></section>
+  <section class="card">${[...doc.moods].sort((a, b) => b.t - a.t).slice(0, 30).map((m) => `<div class="item"><span class="emoji">${MOODS[m.m]?.[0] || '•'}</span><div class="grow"><div>${MOODS[m.m]?.[1] || m.m}${m.n ? ' — ' + h(m.n) : ''}</div><div class="muted small">${h(D.dueLabel(m.t, true))}</div></div><button class="icon" data-a="hMoodDel" data-id="${m.id}">🗑</button></div>`).join('') || '<p class="muted">No moods logged yet.</p>'}</section>`;
+}
+
+function habits(doc) {
+  const today = D.startOfDay();
+  return `<section class="card"><h3>Habits <button class="link" data-a="hHabit">+ New</button></h3>
+    ${doc.habits.map((hb) => { const due = dueOn(hb, today), done = habitDone(doc, hb, today);
+      return `<div class="item"><button class="check ${done ? 'on' : ''}" data-a="hHabitTick" data-id="${hb.id}" ${due ? '' : 'disabled title="Not due today"'}>${done ? '✓' : ''}</button><span class="emoji">${h(hb.e || '✅')}</span>
+        <div class="grow clickable" data-a="hHabit" data-id="${hb.id}"><div>${h(hb.n)}</div><div class="muted small">${schedule(hb)}${hb.t != null ? ' · ' + D.fmtMinutes(hb.t) : ''}</div></div><span class="pill">🔥 ${habitStreak(doc, hb)}</span></div>
+        <div class="dots">${[13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0].map((i) => { const d = D.addDays(today, -i); return `<i class="${habitDone(doc, hb, d) ? 'on' : dueOn(hb, d) ? '' : 'off'}" title="${D.fmtDate(d)}"></i>`; }).join('')}</div>`; }).join('') || '<p class="muted">No habits yet.</p>'}
+  </section>`;
+}
+const DAYN = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const schedule = (hb) => { const d = hb.d || []; return !d.length || d.length === 7 ? 'Every day' : d.length === 2 && d.includes(6) && d.includes(7) ? 'Weekends' : d.length === 5 && !d.includes(6) && !d.includes(7) ? 'Weekdays' : [...d].sort().map((x) => DAYN[x]).join(' '); };
+
+function routines(doc) {
+  return doc.routines.map((r) => `<section class="card"><h3>${h(r.emoji)} ${h(r.name)} ${r.time != null ? `<span class="muted small">${D.fmtMinutes(r.time)}</span>` : ''} <span class="pill">🔥 ${routineStreak(doc, r)}</span></h3>
+    ${r.steps.map((s, i) => `<div class="item"><button class="check ${stepDone(doc, r, i) ? 'on' : ''}" data-a="hStep" data-id="${r.id}" data-i="${i}">${stepDone(doc, r, i) ? '✓' : ''}</button><div class="grow">${h(s)}</div></div>`).join('')}
+    <div class="row end"><button class="link" data-a="hRoutine" data-id="${r.id}">Edit</button></div></section>`).join('') + '<div class="row end"><button data-a="hRoutine">+ New routine</button></div>';
+}
+
+function run(doc) {
+  const done = (id) => doc.runs.some((r) => r.s === id), next = SESSIONS.find((s) => !done(s.id)) || SESSIONS[SESSIONS.length - 1];
+  return `<section class="card"><h3>Next: Week ${next.wk} · Day ${next.d}</h3><p>${h(next.summary)} · ${Math.round(next.segs.reduce((s, x) => s + x.sec, 0) / 60)} min with warm-up and cool-down</p>
+    <p class="muted small">${next.segs.map((x) => `${x.run ? 'Run' : 'Walk'} ${x.sec % 60 ? `${Math.floor(x.sec / 60)}:${String(x.sec % 60).padStart(2, '0')}` : x.sec / 60 + ' min'}`).join(' → ')}</p>
+    <div class="row end"><button class="primary" data-a="hRunDone" data-v="${next.id}">Mark done</button></div>
+    <p class="muted small">The guided run (spoken cues, screen off) is on the phone — it needs to keep timing in your pocket.</p></section>
+  <section class="card"><h3>Couch to 5K · ${doc.runs.length}/27</h3><div class="c25k">${SESSIONS.map((s) => `<button class="${done(s.id) ? 'on' : ''}" data-a="hRunToggle" data-v="${s.id}" title="${h(s.summary)}">W${s.wk}D${s.d}</button>`).join('')}</div></section>`;
+}
+
+function habitDialog(hb) {
+  modal(hb ? 'Edit habit' : 'New habit', `<div class="row gap"><label style="width:80px">Emoji<input name="e" value="${h(hb?.e || '✅')}" maxlength="4"></label><label class="grow">Habit<input name="n" value="${h(hb?.n || '')}" required></label></div>
+    <div class="chips">${[1, 2, 3, 4, 5, 6, 7].map((d) => `<label class="chipb"><input type="checkbox" name="d" value="${d}" ${(hb?.d || []).includes(d) ? 'checked' : ''}> ${DAYN[d]}</label>`).join('')}</div>
+    <p class="muted small">No days ticked = every day.</p><label>Reminder (on the phone)<input type="time" name="t" value="${hb?.t != null ? `${String(Math.floor(hb.t / 60)).padStart(2, '0')}:${String(hb.t % 60).padStart(2, '0')}` : ''}"></label>`,
+  (f) => {
+    const doc = st.doc, t = f.get('t') ? (([a, b]) => a * 60 + b)(String(f.get('t')).split(':').map(Number)) : null;
+    const v = { n: String(f.get('n')).trim(), e: String(f.get('e')).trim() || '✅', d: f.getAll('d').map(Number) };
+    if (hb) { Object.assign(hb, v); if (t != null) hb.t = t; else delete hb.t; }
+    else { const n = { id: D.newId(doc), ...v, s: D.isoDate(Date.now()) }; if (t != null) n.t = t; doc.habits.push(n); }
+  }, hb ? `<button type="button" class="ghost danger" data-a="hHabitDel" data-id="${hb.id}">Delete</button>` : '');
+}
+function routineDialog(r) {
+  modal(r ? 'Edit routine' : 'New routine', `<div class="row gap"><label style="width:80px">Emoji<input name="e" value="${h(r?.emoji || '✨')}" maxlength="4"></label><label class="grow">Name<input name="n" value="${h(r?.name || '')}" required></label></div>
+    <label>Steps (one per line)<textarea name="s" rows="5">${h((r?.steps || []).join('\n'))}</textarea></label>
+    <label>Reminder (on the phone)<input type="time" name="t" value="${r?.time != null ? `${String(Math.floor(r.time / 60)).padStart(2, '0')}:${String(r.time % 60).padStart(2, '0')}` : ''}"></label>`,
+  (f) => {
+    const doc = st.doc, t = f.get('t') ? (([a, b]) => a * 60 + b)(String(f.get('t')).split(':').map(Number)) : null;
+    const v = { name: String(f.get('n')).trim(), emoji: String(f.get('e')).trim() || '✨', steps: String(f.get('s')).split('\n').map((x) => x.trim()).filter(Boolean) };
+    if (r) { Object.assign(r, v); if (t != null) r.time = t; else delete r.time; } else { const n = { id: D.newId(doc), ...v }; if (t != null) n.time = t; doc.routines.push(n); }
+  }, r ? `<button type="button" class="ghost danger" data-a="hRoutineDel" data-id="${r.id}">Delete</button>` : '');
+}
+
+let fastTick;
+register({
+  nav: [['health', '💗', 'Health']],
+  views: { health: view },
+  after: { health() { clearInterval(fastTick); const doc = st.doc; if (doc.fastStart != null) fastTick = setInterval(() => { const el = document.getElementById('fastClock'); if (el) el.textContent = D.fmtSpan(Date.now() - doc.fastStart); else clearInterval(fastTick); }, 30000); } },
+  forms: {
+    hFood(fd) {
+      const doc = st.doc, m = String(fd.get('m')), text = String(fd.get('x')).trim(), at = st.ui.fday && st.ui.fday !== D.startOfDay() ? D.at(st.ui.fday, 13 * 60) : Date.now();
+      if (doc.fastStart != null && breaksFast(text)) { if (!confirm('This ends your fast. Log it anyway?')) return; endFast(doc, at); }
+      const parts = splitFood(text).length ? splitFood(text) : [text || MEALS[m][0]];
+      for (const p of parts) {
+        let x = p, ml = null;
+        if (m === 'BEVERAGE') { const a = p.match(/(\d{2,4})\s*ml\b/i), l = a ? null : p.match(/(\d+(?:\.\d+)?)\s*(?:l|litres?|liters?)\b/i); const q = a ? Number(a[1]) : l ? Math.round(Number(l[1]) * 1000) : null; if (q) { ml = Math.min(5000, Math.max(1, q)); x = p.replace((a || l)[0], '').replace(/\s{2,}/g, ' ').trim().replace(/^[-·()]+|[-·()]+$/g, '').trim() || p.trim(); } }
+        const e = { id: D.newId(doc), t: at, m, x }; if (ml) e.ml = ml; doc.food.push(e);
+      }
+      changed();
+    },
+    hSleep(fd) {
+      const doc = st.doc, b = new Date(String(fd.get('b'))).getTime(), w = new Date(String(fd.get('w'))).getTime();
+      if (!(w > b)) return toast('Wake-up must be after bedtime');
+      const e = { id: D.newId(doc), b, w, q: Number(fd.get('q')), n: String(fd.get('n')).trim() };
+      doc.sleeps = doc.sleeps.filter((s) => D.startOfDay(s.w) !== D.startOfDay(w)); doc.sleeps.push(e); doc.sleeps.sort((a, c) => a.w - c.w); changed();
+    },
+    hMood(fd) { const doc = st.doc; doc.moods.push({ id: D.newId(doc), t: Date.now(), m: String(fd.get('m')), n: String(fd.get('n')).trim() }); changed(); },
+  },
+  actions: {
+    hTab(el) { st.ui.htab = el.dataset.v; render(); },
+    hWater(el) { st.doc.water.push({ t: Date.now(), ml: Number(el.dataset.v) }); changed(); },
+    hWaterUndo() { const doc = st.doc, l = [...doc.water].reverse().find((w) => D.startOfDay(w.t) === D.startOfDay()); if (l) { doc.water = doc.water.filter((w) => w !== l); changed(); } },
+    hFday(el) { st.ui.fday = D.addDays(st.ui.fday || D.startOfDay(), Number(el.dataset.v)); render(); },
+    hFoodDel(el) { const doc = st.doc, f = doc.food.find((x) => x.id === Number(el.dataset.id)); if (!f) return; doc.food = doc.food.filter((x) => x !== f); toast('Removed', () => doc.food.push(f)); changed(); },
+    hFastStart() { const doc = st.doc; doc.fastStart = Date.now(); delete doc.eatStart; changed(); },
+    hFastEnd() { endFast(st.doc); changed(); },
+    hFastCancel() { if (confirm('Cancel this fast? It won’t be saved.')) { delete st.doc.fastStart; changed(); } },
+    hPlan(el) { st.doc.fastHours = Number(el.dataset.v); changed(); },
+    hSleepDel(el) { const doc = st.doc, s = doc.sleeps.find((x) => x.id === Number(el.dataset.id)); if (!s) return; doc.sleeps = doc.sleeps.filter((x) => x !== s); toast('Night removed', () => doc.sleeps.push(s)); changed(); },
+    hMoodDel(el) { const doc = st.doc, m = doc.moods.find((x) => x.id === Number(el.dataset.id)); if (!m) return; doc.moods = doc.moods.filter((x) => x !== m); toast('Removed', () => doc.moods.push(m)); changed(); },
+    hHabit(el) { habitDialog(el.dataset.id ? st.doc.habits.find((x) => x.id === Number(el.dataset.id)) : null); },
+    hHabitTick(el) { const doc = st.doc, k = `${iso(Date.now())}|${el.dataset.id}`; const i = doc.habitChecks.indexOf(k); if (i >= 0) doc.habitChecks.splice(i, 1); else doc.habitChecks.push(k); changed(); },
+    hHabitDel(el) { const doc = st.doc, hb = doc.habits.find((x) => x.id === Number(el.dataset.id)); if (!hb || !confirm(`Delete ${hb.n}?`)) return; doc.habits = doc.habits.filter((x) => x !== hb); closeModal(); toast('Habit deleted', () => doc.habits.push(hb)); changed(); },
+    hStep(el) { const doc = st.doc, k = `${iso(Date.now())}|${el.dataset.id}|${el.dataset.i}`; const i = doc.routineChecks.indexOf(k); if (i >= 0) doc.routineChecks.splice(i, 1); else doc.routineChecks.push(k); changed(); },
+    hRoutine(el) { routineDialog(el.dataset.id ? st.doc.routines.find((x) => x.id === Number(el.dataset.id)) : null); },
+    hRoutineDel(el) { const doc = st.doc, r = doc.routines.find((x) => x.id === Number(el.dataset.id)); if (!r || !confirm(`Delete ${r.name}?`)) return; doc.routines = doc.routines.filter((x) => x !== r); closeModal(); changed(); },
+    hRunDone(el) { st.doc.runs.push({ s: el.dataset.v, t: Date.now() }); toast('🏃 Run logged'); changed(); },
+    hRunToggle(el) { const doc = st.doc, id = el.dataset.v; if (doc.runs.some((r) => r.s === id)) doc.runs = doc.runs.filter((r) => r.s !== id); else doc.runs.push({ s: id, t: Date.now() }); changed(); },
+  },
+});

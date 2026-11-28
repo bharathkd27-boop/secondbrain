@@ -1,5 +1,5 @@
 // Sample data for "Try it with sample data" — never synced anywhere.
-import { at, addDays, startOfDay, chaseAt, isoDate } from './data.js';
+import { at, addDays, startOfDay, chaseAt, isoDate } from './data.js?v=5.1.2';
 
 export function sampleDoc() {
   const t = startOfDay(), n = Date.now();
@@ -44,5 +44,11 @@ export function sampleDoc() {
     journal: [{ id: nid(), t: n - 600000, x: 'Deloitte call went well; push KPMG for dates tomorrow.', d: 0 }],
     projects: [{ id: 1, n: 'PC work', c: 4291080442 }, { id: 2, n: 'Academics', c: 4288339926 }],
     timeEntries: [{ id: nid(), d: 'Case prep Deloitte', p: 1, s: n - 7200000, e: n - 3600000 }],
+    newsFeed: { t: n - 25 * 60000, items: [
+      { ti: 'RBI holds repo rate, signals room to cut in February', l: 'https://example.com/rbi', s: 'Mint', t: n - 3 * 3600000, su: 'The MPC kept the repo rate unchanged and changed its stance to neutral.', m: 3, k: 'NEWS' },
+      { ti: 'India’s services exports hit a record in October', l: 'https://example.com/exports', s: 'The Hindu', t: n - 5 * 3600000, su: '', m: 4, k: 'NEWS' },
+      { ti: 'How quick commerce rewired India’s grocery habit', l: 'https://example.com/qcom', s: 'The Ken', t: n - 26 * 3600000, su: 'A long look at dark stores, margins and what comes next.', m: 12, k: 'LONG' },
+    ] },
+    readLinks: [], savedNews: [],
   };
 }
