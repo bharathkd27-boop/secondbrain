@@ -1,19 +1,19 @@
 // Second Brain web — login, sync loop and the screens.
-import * as S from './sync.js?v=5.1.2';
-import * as D from './data.js?v=5.1.2';
-import { $, h, st, toast, modal, closeModal, registry, setHooks } from './core.js?v=5.1.2';
+import * as S from './sync.js?v=5.3.1';
+import * as D from './data.js?v=5.3.1';
+import { $, h, st, toast, modal, closeModal, registry, setHooks } from './core.js?v=5.3.1';
 // v5.1 sections (each registers its screens with core.registry)
-import './timer.js?v=5.1.2';
-import './classes.js?v=5.1.2';
-import './calendar.js?v=5.1.2';
-import './health.js?v=5.1.2';
-import './money.js?v=5.1.2';
-import './thai.js?v=5.1.2';
-import './shelf.js?v=5.1.2';
-import './games.js?v=5.1.2';
-import './review.js?v=5.1.2';
-import './settings.js?v=5.1.2';
-import './news.js?v=5.1.2';
+import './timer.js?v=5.3.1';
+import './classes.js?v=5.3.1';
+import './calendar.js?v=5.3.1';
+import './health.js?v=5.3.1';
+import './money.js?v=5.3.1';
+import './thai.js?v=5.3.1';
+import './shelf.js?v=5.3.1';
+import './games.js?v=5.3.1';
+import './review.js?v=5.3.1';
+import './settings.js?v=5.3.1';
+import './news.js?v=5.3.1';
 
 const app = $('#app');
 
@@ -147,7 +147,7 @@ function start() {
   clearInterval(pollTimer); pollTimer = setInterval(() => { if (document.visibilityState === 'visible') sync(); }, 60000);
 }
 async function startDemo() {
-  const { sampleDoc } = await import('./demo.js?v=5.1.2');
+  const { sampleDoc } = await import('./demo.js?v=5.3.1');
   Object.assign(st, { demo: true, doc: D.ensure(sampleDoc()), base: null, repo: 'demo (sample data)' });
   st.view = 'today'; render();
 }

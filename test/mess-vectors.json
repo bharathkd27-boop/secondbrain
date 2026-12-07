@@ -1,0 +1,303 @@
+[
+ {
+  "name": "day headings",
+  "text": "Monday\nBreakfast: Poha, Tea\nLunch - Rice, Dal Tadka, Salad\nSnacks: Samosa, 2 Marie biscuits\nDinner: Roti + Paneer\n\nTuesday\nBreakfast: Upma; Coffee\n",
+  "menu": {
+   "MONDAY|DINNER": [
+    "Roti",
+    "Paneer"
+   ],
+   "MONDAY|SNACK": [
+    "Samosa",
+    "2 Marie biscuits"
+   ],
+   "MONDAY|LUNCH": [
+    "Rice",
+    "Dal Tadka",
+    "Salad"
+   ],
+   "TUESDAY|BREAKFAST": [
+    "Upma",
+    "Coffee"
+   ],
+   "MONDAY|BREAKFAST": [
+    "Poha",
+    "Tea"
+   ]
+  },
+  "skipped": []
+ },
+ {
+  "name": "meal headings",
+  "text": "BREAKFAST (7:30 - 9:30 AM)\nMon: Poha\nTue - Upma\nWed: Idli, Sambar\nLUNCH (12:30-2:00)\nMon: Rajma Chawal\n",
+  "menu": {
+   "WEDNESDAY|BREAKFAST": [
+    "Idli",
+    "Sambar"
+   ],
+   "TUESDAY|BREAKFAST": ["Upma"],
+   "MONDAY|LUNCH": ["Rajma Chawal"],
+   "MONDAY|BREAKFAST": ["Poha"]
+  },
+  "skipped": []
+ },
+ {
+  "name": "one line a day",
+  "text": "Mon - B/F: poha | Lunch: rice, dal | Dinner: khichdi\nTue - Breakfast: paratha | Hi-Tea: pakode",
+  "menu": {
+   "MONDAY|DINNER": ["khichdi"],
+   "MONDAY|LUNCH": [
+    "rice",
+    "dal"
+   ],
+   "TUESDAY|BREAKFAST": ["paratha"],
+   "MONDAY|BREAKFAST": ["poha"],
+   "TUESDAY|SNACK": ["pakode"]
+  },
+  "skipped": []
+ },
+ {
+  "name": "daily and day ranges",
+  "text": "Breakfast (daily): Bread, Butter, Tea\nLunch\nMon-Wed: Rajma, Rice\nThursday to Saturday: Chole, Rice\nSun: Biryani",
+  "menu": {
+   "SUNDAY|LUNCH": ["Biryani"],
+   "WEDNESDAY|BREAKFAST": [
+    "Bread",
+    "Butter",
+    "Tea"
+   ],
+   "SATURDAY|LUNCH": [
+    "Chole",
+    "Rice"
+   ],
+   "MONDAY|LUNCH": [
+    "Rajma",
+    "Rice"
+   ],
+   "MONDAY|BREAKFAST": [
+    "Bread",
+    "Butter",
+    "Tea"
+   ],
+   "THURSDAY|LUNCH": [
+    "Chole",
+    "Rice"
+   ],
+   "WEDNESDAY|LUNCH": [
+    "Rajma",
+    "Rice"
+   ],
+   "SATURDAY|BREAKFAST": [
+    "Bread",
+    "Butter",
+    "Tea"
+   ],
+   "FRIDAY|LUNCH": [
+    "Chole",
+    "Rice"
+   ],
+   "TUESDAY|BREAKFAST": [
+    "Bread",
+    "Butter",
+    "Tea"
+   ],
+   "THURSDAY|BREAKFAST": [
+    "Bread",
+    "Butter",
+    "Tea"
+   ],
+   "FRIDAY|BREAKFAST": [
+    "Bread",
+    "Butter",
+    "Tea"
+   ],
+   "TUESDAY|LUNCH": [
+    "Rajma",
+    "Rice"
+   ],
+   "SUNDAY|BREAKFAST": [
+    "Bread",
+    "Butter",
+    "Tea"
+   ]
+  },
+  "skipped": []
+ },
+ {
+  "name": "dates and times dropped",
+  "text": "Monday 08/12/2026\nBreakfast: 2 Eggs, Bread\nDinner: Veg Pulao (8:00-10:00 pm)\nTuesday (9th Dec)\nLunch: Fried Rice, Manchurian",
+  "menu": {
+   "MONDAY|DINNER": ["Veg Pulao"],
+   "MONDAY|BREAKFAST": [
+    "2 Eggs",
+    "Bread"
+   ],
+   "TUESDAY|LUNCH": [
+    "Fried Rice",
+    "Manchurian"
+   ]
+  },
+  "skipped": []
+ },
+ {
+  "name": "table, days across",
+  "text": "\tMonday\tTuesday\tWednesday\nBreakfast\tPoha\tUpma\tIdli, Sambar\nLunch\tRice, Dal\tRajma\tKadhi",
+  "menu": {
+   "WEDNESDAY|BREAKFAST": [
+    "Idli",
+    "Sambar"
+   ],
+   "TUESDAY|BREAKFAST": ["Upma"],
+   "MONDAY|LUNCH": [
+    "Rice",
+    "Dal"
+   ],
+   "MONDAY|BREAKFAST": ["Poha"],
+   "TUESDAY|LUNCH": ["Rajma"],
+   "WEDNESDAY|LUNCH": ["Kadhi"]
+  },
+  "skipped": []
+ },
+ {
+  "name": "table, days down",
+  "text": "Day\tBreakfast\tLunch\tDinner\nMon\tPoha\tRice\tRoti\nTue\tUpma\tRajma\tDal",
+  "menu": {
+   "TUESDAY|DINNER": ["Dal"],
+   "MONDAY|DINNER": ["Roti"],
+   "MONDAY|LUNCH": ["Rice"],
+   "TUESDAY|BREAKFAST": ["Upma"],
+   "MONDAY|BREAKFAST": ["Poha"],
+   "TUESDAY|LUNCH": ["Rajma"]
+  },
+  "skipped": []
+ },
+ {
+  "name": "a title is left over",
+  "text": "Hostel Mess Menu\nMonday\nBreakfast: Poha",
+  "menu": {"MONDAY|BREAKFAST": ["Poha"]},
+  "skipped": ["Hostel Mess Menu"]
+ },
+ {
+  "name": "leftovers",
+  "text": "Hostel Mess Menu\nMonday\nBreakfast: Poha\nSome note",
+  "menu": {"MONDAY|BREAKFAST": [
+   "Poha",
+   "Some note"
+  ]},
+  "skipped": ["Hostel Mess Menu"]
+ },
+ {
+  "name": "fixed items table",
+  "text": "\tBreakfast\tLunch\nFixed Items\tBread, Tea\tRice, Roti\nMonday\tPoha\tRajma\nTuesday\tUpma\tKadhi",
+  "menu": {
+   "SUNDAY|LUNCH": [
+    "Rice",
+    "Roti"
+   ],
+   "WEDNESDAY|BREAKFAST": [
+    "Bread",
+    "Tea"
+   ],
+   "SATURDAY|LUNCH": [
+    "Rice",
+    "Roti"
+   ],
+   "MONDAY|LUNCH": [
+    "Rajma",
+    "Rice",
+    "Roti"
+   ],
+   "MONDAY|BREAKFAST": [
+    "Poha",
+    "Bread",
+    "Tea"
+   ],
+   "THURSDAY|LUNCH": [
+    "Rice",
+    "Roti"
+   ],
+   "WEDNESDAY|LUNCH": [
+    "Rice",
+    "Roti"
+   ],
+   "SATURDAY|BREAKFAST": [
+    "Bread",
+    "Tea"
+   ],
+   "FRIDAY|LUNCH": [
+    "Rice",
+    "Roti"
+   ],
+   "TUESDAY|BREAKFAST": [
+    "Upma",
+    "Bread",
+    "Tea"
+   ],
+   "THURSDAY|BREAKFAST": [
+    "Bread",
+    "Tea"
+   ],
+   "FRIDAY|BREAKFAST": [
+    "Bread",
+    "Tea"
+   ],
+   "TUESDAY|LUNCH": [
+    "Kadhi",
+    "Rice",
+    "Roti"
+   ],
+   "SUNDAY|BREAKFAST": [
+    "Bread",
+    "Tea"
+   ]
+  },
+  "skipped": []
+ },
+ {
+  "name": "fixed items text",
+  "text": "Fixed items\nBreakfast: Bread & Jam, Tea\nMonday\nBreakfast: Aloo Parantha: Curd_ Upma. Omlette\nDinner (8 pm): Dal Tadka",
+  "menu": {
+   "SATURDAY|BREAKFAST": [
+    "Bread",
+    "Jam",
+    "Tea"
+   ],
+   "MONDAY|DINNER": ["Dal Tadka"],
+   "WEDNESDAY|BREAKFAST": [
+    "Bread",
+    "Jam",
+    "Tea"
+   ],
+   "TUESDAY|BREAKFAST": [
+    "Bread",
+    "Jam",
+    "Tea"
+   ],
+   "THURSDAY|BREAKFAST": [
+    "Bread",
+    "Jam",
+    "Tea"
+   ],
+   "FRIDAY|BREAKFAST": [
+    "Bread",
+    "Jam",
+    "Tea"
+   ],
+   "MONDAY|BREAKFAST": [
+    "Bread",
+    "Jam",
+    "Tea",
+    "Aloo Parantha",
+    "Curd",
+    "Upma",
+    "Omlette"
+   ],
+   "SUNDAY|BREAKFAST": [
+    "Bread",
+    "Jam",
+    "Tea"
+   ]
+  },
+  "skipped": []
+ }
+]

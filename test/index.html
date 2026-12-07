@@ -54,7 +54,7 @@ try {
   const daily = await fetch('android-daily.json', { cache: 'no-store' }).then((x) => x.ok ? x.json() : null).catch(() => null);
   if (!daily) ok('android-daily.json present (run the Android tests first)', false);
   else {
-    const G = await import('../js/games.js?v=5.1.2'), T = await import('../js/thai.js?v=5.1.2'), TH = await import('../js/content/thai.js?v=5.1.2');
+    const G = await import('../js/games.js?v=5.3.1'), T = await import('../js/thai.js?v=5.3.1'), TH = await import('../js/content/thai.js?v=5.3.1');
     for (const v of daily) {
       const day = D.parseIso(v.day);
       ok(`${v.day}: daily word`, G.answerFor(day) === v.word, `${G.answerFor(day)} vs ${v.word}`);
@@ -67,11 +67,23 @@ try {
     }
   }
   // tracing score (same rules as the phone's TraceScore)
-  const T2 = await import('../js/thai.js?v=5.1.2');
+  const T2 = await import('../js/thai.js?v=5.3.1');
   const bar = Array(72 * 72).fill(false); for (let y = 16; y <= 55; y++) for (let x = 34; x <= 37; x++) bar[y * 72 + x] = true;
   const good = T2.traceScore(bar, [[[35.5, 16], [35.5, 55]]]), half = T2.traceScore(bar, [[[35.5, 16], [35.5, 30]]]);
   const scrib = T2.traceScore(bar, Array.from({ length: 13 }, (_, i) => [[0, 4 + i * 6], [71, 4 + i * 6]]));
   ok('tracing: good / half / scribble', good.coverage >= 0.6 && good.accuracy >= 0.7 && half.coverage < 0.6 && scrib.accuracy < 0.7, JSON.stringify({ good, half, scrib }));
+  // ---- v5.3: a pasted mess menu reads the same as on the phone (vectors written by MessParseTest) ----
+  const mv = await fetch('mess-vectors.json', { cache: 'no-store' }).then((x) => x.ok ? x.json() : null).catch(() => null);
+  if (!mv) ok('mess-vectors.json present (run the Android tests first)', false);
+  else {
+    const MP = await import('../js/messparse.js?v=5.3.1');
+    // (the phone's JSON doesn't keep key order — compare per key; dish order is compared exactly)
+    const byKey = (o) => JSON.stringify(Object.keys(o).sort().map((k) => [k, o[k]]));
+    for (const v of mv) {
+      const r = MP.fromText(v.text);
+      ok(`mess menu: ${v.name}`, byKey(r.menu) === byKey(v.menu) && JSON.stringify(r.skipped) === JSON.stringify(v.skipped), JSON.stringify(r));
+    }
+  }
 } catch (e) { ok('crashed: ' + e.message, false); }
 window.testResults = results;
 document.title = results.every((x) => x[1]) ? 'PASS' : 'FAIL';

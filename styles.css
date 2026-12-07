@@ -1,8 +1,8 @@
-/* Second Brain web — the app's matte black + lilac look */
+/* Second Brain web — Christmas (v5.2): night-pine base, berry red, holly green and gold (variable names kept) */
 :root {
-  --bg: #110F17; --card: #1A1722; --raised: #221E2C; --high: #2B2637; --line: #2E293A;
-  --text: #F2EEFA; --muted: #ABA4BF; --lilac: #C9B8FF; --pink: #F7B5D6; --ink: #1B1530;
-  --green: #A8E6C1; --amber: #FFE08A; --peach: #FFC9A3; --rose: #FFB3BA; --red: #F79A9A;
+  --bg: #0B1410; --card: #12201A; --raised: #1A2A22; --high: #22352B; --line: #263A2F;
+  --text: #F5F2EA; --muted: #A9B8AE; --lilac: #F7D98B; --pink: #FF9EA6; --ink: #14201A;
+  --green: #9EDFB4; --amber: #F7D98B; --peach: #FFC9A3; --rose: #FFB3BA; --red: #F79A9A;
   --r: 22px;
 }
 * { box-sizing: border-box; }
@@ -26,7 +26,7 @@ button.icon { background: none; border: 0; padding: 4px 8px; color: var(--muted)
 
 /* login */
 .login { min-height: 100vh; display: grid; place-items: center; padding: 16px;
-  background: radial-gradient(ellipse at top, rgba(201, 184, 255, .18), transparent 60%), var(--bg); }
+  background: radial-gradient(ellipse at top, rgba(224, 80, 90, .20), transparent 60%), var(--bg); }
 .login-card { width: min(420px, 100%); background: var(--card); border: 1px solid var(--line); border-radius: 28px; padding: 26px; }
 .login-card form { display: grid; gap: 12px; margin: 18px 0 12px; }
 .login-card label { display: grid; gap: 6px; font-size: 13px; color: var(--muted); }
@@ -36,11 +36,11 @@ button.icon { background: none; border: 0; padding: 4px 8px; color: var(--muted)
 
 /* shell */
 .shell { display: grid; grid-template-columns: 230px minmax(0, 1fr); min-height: 100vh; } .shell > * { min-width: 0; }
-.side { position: sticky; top: 0; height: 100vh; padding: 18px 14px; border-right: 1px solid var(--line); display: flex; flex-direction: column; background: #14121B; }
+.side { position: sticky; top: 0; height: 100vh; padding: 18px 14px; border-right: 1px solid var(--line); display: flex; flex-direction: column; background: #0E1813; }
 .side nav { display: grid; gap: 2px; }
 .side nav a { display: flex; gap: 12px; align-items: center; padding: 9px 12px; border-radius: 14px; color: var(--text); }
 .side nav a:hover { background: var(--raised); text-decoration: none; }
-.side nav a.on { background: linear-gradient(90deg, rgba(201, 184, 255, .28), rgba(247, 181, 214, .12)); font-weight: 600; }
+.side nav a.on { background: linear-gradient(90deg, rgba(247, 217, 139, .26), rgba(224, 80, 90, .14)); font-weight: 600; }
 .side-foot { margin-top: auto; display: grid; gap: 10px; } .side-foot button { padding: 6px 10px; font-size: 13px; }
 .status { font-size: 12.5px; color: var(--muted); display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; }
 .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; }
@@ -65,7 +65,7 @@ button.icon { background: none; border: 0; padding: 4px 8px; color: var(--muted)
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .chip { font-size: 12px; padding: 2px 9px; border-radius: 999px; background: var(--high); } .chip.tag { color: var(--lilac); }
 .chipb { font-size: 13px; padding: 5px 12px; border-radius: 999px; background: var(--raised); border: 1px solid var(--line); cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
-.chipb.on { background: rgba(201, 184, 255, .25); border-color: var(--lilac); }
+.chipb.on { background: rgba(247, 217, 139, .22); border-color: var(--lilac); }
 .chipb input { margin: 0; accent-color: var(--lilac); }
 .seg { display: flex; background: var(--raised); border-radius: 999px; padding: 3px; } .seg button { border: 0; background: none; } .seg button.on { background: var(--lilac); color: var(--ink); }
 .emoji { width: 28px; text-align: center; font-size: 18px; flex: none; }
@@ -135,7 +135,7 @@ a.item { color: var(--text); } a.item:hover { text-decoration: none; background:
 .kbd { display: grid; gap: 4px; margin-top: 12px; } .kbd div { display: flex; gap: 4px; justify-content: center; } .kbd span { min-width: 26px; padding: 6px 0; text-align: center; border-radius: 6px; background: var(--raised); text-transform: uppercase; font-size: 13px; }
 .sgrid { display: grid; grid-template-columns: repeat(9, 1fr); max-width: 420px; margin: 0 auto; border: 2px solid var(--muted); }
 .sgrid button { aspect-ratio: 1; border-radius: 0; padding: 0; border: 1px solid var(--line); background: var(--card); font-size: 18px; }
-.sgrid button.given { color: var(--lilac); font-weight: 700; opacity: 1; } .sgrid button.sel { background: rgba(201, 184, 255, .25); } .sgrid button.bad { color: var(--red); }
+.sgrid button.given { color: var(--lilac); font-weight: 700; opacity: 1; } .sgrid button.sel { background: rgba(247, 217, 139, .22); } .sgrid button.bad { color: var(--red); }
 .sgrid .c2, .sgrid .c5 { border-right: 2px solid var(--muted); } .sgrid .r2, .sgrid .r5 { border-bottom: 2px solid var(--muted); }
 .pad { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 12px; } .pad button { width: 42px; height: 42px; border-radius: 12px; padding: 0; }
 .cgrid { display: grid; gap: 2px; max-width: 420px; margin: 0 auto 12px; } .cgrid i { aspect-ratio: 1; background: var(--bg); border-radius: 4px; }
@@ -144,7 +144,7 @@ a.item { color: var(--text); } a.item:hover { text-decoration: none; background:
 .cgrid input.bad { background: #ffd6d6; }
 .board { display: grid; grid-template-columns: repeat(8, 1fr); max-width: 440px; margin: 8px auto; border-radius: 8px; overflow: hidden; }
 .board button { aspect-ratio: 1; border-radius: 0; border: 0; padding: 0; font-size: clamp(24px, 6vw, 40px); line-height: 1; }
-.board .lt { background: #EBD9B4; } .board .dk { background: #B58863; } .board .sel { box-shadow: inset 0 0 0 4px #C9B8FF; } .board .tgt { box-shadow: inset 0 0 0 12px rgba(111, 199, 146, .45); }
+.board .lt { background: #EBD9B4; } .board .dk { background: #B58863; } .board .sel { box-shadow: inset 0 0 0 4px #F7D98B; } .board .tgt { box-shadow: inset 0 0 0 12px rgba(111, 199, 146, .45); }
 .board .last { filter: brightness(1.12) saturate(1.3); } .board .bad { box-shadow: inset 0 0 0 4px #F79A9A; }
 .board .w { color: #fff; text-shadow: 0 0 2px #000, 0 0 1px #000; } .board .b { color: #111; }
 /* thai — its own red / navy / gold look on ivory, like the phone */

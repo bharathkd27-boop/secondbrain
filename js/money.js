@@ -1,6 +1,6 @@
 // Money: spending, accounts (SBI / HDFC / Cash) with balances, money in / transfers, splits and who owes you.
-import { st, h, register, changed, render, toast, modal, closeModal } from './core.js?v=5.1.2';
-import * as D from './data.js?v=5.1.2';
+import { st, h, register, changed, render, toast, modal, closeModal } from './core.js?v=5.3.1';
+import * as D from './data.js?v=5.3.1';
 
 const ACCTS = D.ACCOUNTS;
 const CAT_EMOJI = { Food: '🍔', Travel: '🚕', Shopping: '🛍️', Academics: '📚', 'Health & Fitness': '💪', 'Bills & Recharge': '📱', Fun: '🎉', Other: '🏷️' };

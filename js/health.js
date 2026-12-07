@@ -1,7 +1,8 @@
 // Health: water, food (healthometer), fasting, sleep, mood, habits, routines, Couch-to-5K — the phone's rules and data.
-import { st, h, register, changed, render, toast, modal, closeModal } from './core.js?v=5.1.2';
-import * as D from './data.js?v=5.1.2';
-import { FOODS, WORSE, BETTER } from './content/foods.js?v=5.1.2';
+import { st, h, register, changed, render, toast, modal, closeModal } from './core.js?v=5.3.1';
+import * as D from './data.js?v=5.3.1';
+import { FOODS, WORSE, BETTER } from './content/foods.js?v=5.3.1';
+import * as MP from './messparse.js?v=5.3.1';
 
 // ---------------- healthometer (Healthometer.kt) ----------------
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -123,10 +124,97 @@ function food(doc) {
     <form id="hFood" class="row gap wrap"><select name="m">${Object.entries(MEALS).map(([k, [l, e]]) => `<option value="${k}" ${k === mealNow() ? 'selected' : ''}>${e} ${l}</option>`).join('')}</select>
       <input name="x" placeholder="What did you have? e.g. roti, dal, salad" required class="grow"><button class="primary">Log</button></form>
     ${doc.fastStart != null ? '<p class="muted small">You’re fasting — logging food (other than black coffee, plain tea or water) ends the fast.</p>' : ''}</section>
+  ${messCard(doc, day)}
   ${Object.entries(MEALS).map(([k, [l, e]]) => { const ms = list.filter((f) => f.m === k); return ms.length ? `<section class="card"><h3>${e} ${l}</h3>${ms.map((f) => { const s = foodScore(f), ref = foodMatch(f.x)[0]?.ref;
       // web: no food photos (keeps the site small enough to upload) — the dish's emoji instead
       return `<div class="item"><span class="emoji">${ref?.emoji || e}</span><div class="grow"><div>${h(f.x)}${f.ml ? ` · ${f.ml} ml` : ''}</div><div class="muted small">${D.fmtTime(f.t)}${s != null ? ` · ${band(s)[1]} ${band(s)[0]}` : ''}</div></div><button class="icon" data-a="hFoodDel" data-id="${f.id}">🗑</button></div>`; }).join('')}</section>` : ''; }).join('')}
   <p class="muted small">Ratings follow ICMR–NIN Dietary Guidelines for Indians (2024). Meal reminders are on the phone.</p>`;
+}
+// ---------------- hostel mess (v5.2, same data as the phone's Mess.kt) ----------------
+const MESS_MEALS = ['BREAKFAST', 'LUNCH', 'SNACK', 'DINNER'];
+const MESS_ASK_AT = { BREAKFAST: 600, LUNCH: 870, SNACK: 1110, DINNER: 1320 };
+const DOWS = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'];
+const messItems = (doc, day, m) => (doc.messMenu || {})[`${DOWS[new Date(day).getDay()]}|${m}`] || [];
+const mealLogged = (doc, day, m) => doc.food.some((f) => f.m === m && D.startOfDay(f.t) === day);
+const messToAsk = (doc, day) => MESS_MEALS.filter((m) => messItems(doc, day, m).length && !mealLogged(doc, day, m) && !(doc.messSkips || []).includes(`${iso(day)}|${m}`));
+function messCard(doc, day) {
+  const has = Object.values(doc.messMenu || {}).some((v) => v.length), ask = messToAsk(doc, day);
+  return `<section class="card"><h3>🏫 Hostel mess <button class="link" data-a="hMessMenu">${has ? 'Menu' : 'Set up'}</button></h3>
+    ${!has ? '<p class="muted small">Add the weekly menu once, then just tick what you ate.</p>' : !ask.length ? `<p class="muted small">All mess meals answered for ${h(D.dayLabel(day).toLowerCase())}.</p>` : ''}
+    ${ask.map((m) => `<div class="item"><span class="emoji">${MEALS[m][1]}</span><div class="grow"><div>${MEALS[m][0]} at the mess?</div><div class="muted small">${messItems(doc, day, m).map(h).join(' · ')}</div></div>
+      <button class="primary" data-a="hMessPick" data-v="${m}">Pick dishes</button><button data-a="hMessSkip" data-v="${m}">Didn’t eat there</button></div>`).join('')}</section>`;
+}
+function messPick(m) {
+  const doc = st.doc, day = st.ui.fday || D.startOfDay(), dishes = messItems(doc, day, m);
+  modal(`${MEALS[m][1]} Mess ${MEALS[m][0].toLowerCase()}`, `<p class="muted small">Tick what you had</p>
+    <div class="chips">${dishes.map((d) => `<label class="chipb"><input type="checkbox" name="d" value="${h(d)}"> ${h(d)}</label>`).join('')}</div>
+    <label>Anything else? (optional)<input name="x" placeholder="Curd, extra roti…"></label>`,
+  (f) => {
+    const items = [...f.getAll('d').map(String), ...splitFood(String(f.get('x') || ''))];
+    if (!items.length) { toast('Tick at least one dish'); return false; }
+    const at = day !== D.startOfDay() ? D.at(day, Math.max(0, MESS_ASK_AT[m] - 45)) : Date.now();
+    if (doc.fastStart != null && breaksFast(items.join(','))) { if (!confirm('This ends your fast. Log it anyway?')) return false; endFast(doc, at); }
+    for (const x of items) doc.food.push({ id: D.newId(doc), t: at, m, x });
+  });
+}
+// edits for every day are kept in `draft` while you switch days, and written on Save (like the phone)
+let draft = null;
+// v5.3: a pasted menu fills the draft for the days it names (✓ in the day list) — checked, then saved (like the phone)
+let messNote = '', readDays = [];
+const messSplit = (s) => { const seen = new Set(); return String(s || '').split(/[\n,+]/).map((x) => x.trim()).filter((x) => x && !seen.has(x.toLowerCase()) && seen.add(x.toLowerCase())); };
+function messMenu(dowName) {
+  const doc = st.doc, d = dowName || DOWS[new Date().getDay()];
+  if (!draft) draft = Object.fromEntries(Object.entries(doc.messMenu || {}).map(([k, v]) => [k, v.join('\n')]));
+  const keep = (f) => { for (const m of MESS_MEALS) draft[`${String(f.get('dow'))}|${m}`] = String(f.get(m) || ''); };
+  modal('🏫 Mess menu', `<details ${messNote ? '' : 'open'}><summary>📋 Paste the week’s menu</summary>
+      <textarea id="messPaste" rows="5" placeholder="Copied from WhatsApp, a PDF or a spreadsheet. Day and meal names are used as headings — e.g.&#10;Monday&#10;Breakfast: Poha, Tea&#10;Lunch: Rice, Dal"></textarea>
+      <button type="button" id="messRead">Read it</button>
+      <p class="muted small">Menu photos are read on the phone (Menu → 📷 Read menu photo).</p></details>
+    ${messNote ? `<p class="small">${h(messNote)}</p>` : ''}
+    <label>Day<select id="messDay">${[1, 2, 3, 4, 5, 6, 0].map((i) => `<option value="${DOWS[i]}" ${DOWS[i] === d ? 'selected' : ''}>${DOWS[i][0] + DOWS[i].slice(1).toLowerCase()}${readDays.includes(DOWS[i]) ? ' ✓' : ''}</option>`).join('')}</select></label>
+    <input type="hidden" name="dow" value="${d}">
+    ${MESS_MEALS.map((m) => `<label>${MEALS[m][1]} ${MEALS[m][0]}<textarea name="${m}" rows="3" placeholder="Dishes, one per line">${h(draft[`${d}|${m}`] || '')}</textarea></label>`).join('')}
+    <p class="muted small">Switch days freely; Save keeps all of them. The phone asks after each meal you fill in (it adds a meal reminder if you have none).</p>`,
+  (f) => {
+    keep(f); doc.messMenu = doc.messMenu || {}; if (!Array.isArray(doc.foodRem)) doc.foodRem = [];
+    let diff = false;
+    for (const dow of DOWS) for (const m of MESS_MEALS) {
+      const k = `${dow}|${m}`, items = messSplit(draft[k]);
+      if (JSON.stringify(items) !== JSON.stringify(doc.messMenu[k] || [])) diff = true;
+      if (items.length) { doc.messMenu[k] = items; if (!doc.foodRem.some((r) => r.m === m)) doc.foodRem.push({ m, t: MESS_ASK_AT[m], on: true }); }
+      else delete doc.messMenu[k];
+    }
+    if (diff) doc.messMenuAt = Date.now();     // the phone uses this for "new menu out?"
+    draft = null; messNote = ''; readDays = [];
+  });
+  const form = () => new FormData(document.getElementById('mform'));
+  const sel = document.getElementById('messDay');
+  if (sel) sel.onchange = () => { keep(form()); messMenu(sel.value); };
+  const btn = document.getElementById('messRead');
+  if (btn) btn.onclick = () => {
+    keep(form());
+    const r = MP.fromText(document.getElementById('messPaste').value);
+    const days = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'].filter((x) => Object.keys(r.menu).some((k) => k.startsWith(`${x}|`)));
+    if (!days.length) { messNote = 'Couldn’t find day and meal names in that text. Each day needs a heading like “Monday”, and each meal one like “Lunch”.'; readDays = []; messMenu(d); return; }
+    // a day with 2+ meals read is that day's new menu (all four replaced); a day only one line touched
+    // (e.g. "Snacks (daily): Tea") gets just that meal and keeps its others — same as the phone
+    // dishes on all 7 days ("Fixed Items", "Snacks (daily)") are shared; a day with its own dishes in 2+ meals gets
+    // all four replaced, otherwise own-dish meals are replaced and shared dishes are only added (same as the phone)
+    const items = (x, m) => r.menu[`${x}|${m}`] || [];
+    const shared = Object.fromEntries(MESS_MEALS.map((m) => [m, new Set(days.length < 7 ? [] : items(days[0], m).filter((s) => days.every((x) => items(x, m).some((y) => y.toLowerCase() === s.toLowerCase()))).map((s) => s.toLowerCase()))]));
+    for (const x of days) {
+      const own = MESS_MEALS.filter((m) => items(x, m).some((s) => !shared[m].has(s.toLowerCase())));
+      for (const m of MESS_MEALS) {
+        const k = `${x}|${m}`, it = items(x, m);
+        if (own.length >= 2 || own.includes(m)) draft[k] = it.join('\n');
+        else if (it.length) { const have = String(draft[k] || '').split('\n').filter((s) => s.trim()); draft[k] = [...have, ...it.filter((s) => !have.some((y) => y.trim().toLowerCase() === s.toLowerCase()))].join('\n'); }
+      }
+    }
+    readDays = days;
+    const sk = r.skipped.slice(0, 3).map((s) => `“${s.slice(0, 24)}”`).join(', ');
+    messNote = `Read ${days.length} day${days.length === 1 ? '' : 's'} from the text (✓ in the day list). Check each day, fix anything misread, then Save.${sk ? ` Left out: ${sk}${r.skipped.length > 3 ? '…' : ''}` : ''}`;
+    messMenu(days[0]);
+  };
 }
 function mealNow() { const hr = new Date().getHours(); return hr < 11 ? 'BREAKFAST' : hr < 16 ? 'LUNCH' : hr < 19 ? 'SNACK' : 'DINNER'; }
 
@@ -250,6 +338,9 @@ register({
     hWater(el) { st.doc.water.push({ t: Date.now(), ml: Number(el.dataset.v) }); changed(); },
     hWaterUndo() { const doc = st.doc, l = [...doc.water].reverse().find((w) => D.startOfDay(w.t) === D.startOfDay()); if (l) { doc.water = doc.water.filter((w) => w !== l); changed(); } },
     hFday(el) { st.ui.fday = D.addDays(st.ui.fday || D.startOfDay(), Number(el.dataset.v)); render(); },
+    hMessPick(el) { messPick(el.dataset.v); },
+    hMessSkip(el) { const doc = st.doc, k = `${iso(st.ui.fday || D.startOfDay())}|${el.dataset.v}`; if (!Array.isArray(doc.messSkips)) doc.messSkips = []; if (!doc.messSkips.includes(k)) doc.messSkips.push(k); toast('Not at the mess', () => { doc.messSkips = doc.messSkips.filter((x) => x !== k); changed(); }); changed(); },
+    hMessMenu() { draft = null; messNote = ''; readDays = []; messMenu(); },
     hFoodDel(el) { const doc = st.doc, f = doc.food.find((x) => x.id === Number(el.dataset.id)); if (!f) return; doc.food = doc.food.filter((x) => x !== f); toast('Removed', () => doc.food.push(f)); changed(); },
     hFastStart() { const doc = st.doc; doc.fastStart = Date.now(); delete doc.eatStart; changed(); },
     hFastEnd() { endFast(st.doc); changed(); },

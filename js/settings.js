@@ -1,6 +1,6 @@
 // Settings: your name, goals, the phone's reminder switches (they sync to the phone), newspaper minutes, backup download.
-import { st, h, register, changed, toast } from './core.js?v=5.1.2';
-import * as D from './data.js?v=5.1.2';
+import { st, h, register, changed, toast } from './core.js?v=5.3.1';
+import * as D from './data.js?v=5.3.1';
 
 const t2m = (v) => { const [a, b] = String(v || '').split(':').map(Number); return isFinite(a) ? a * 60 + (b || 0) : null; };
 const m2t = (m) => (m == null ? '' : `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`);

@@ -1,6 +1,6 @@
 // Weekly review — the same numbers, score and takeaways as the phone (Review.kt); your words saved in "reviews".
-import { st, h, register, changed, render, toast } from './core.js?v=5.1.2';
-import * as D from './data.js?v=5.1.2';
+import { st, h, register, changed, render, toast } from './core.js?v=5.3.1';
+import * as D from './data.js?v=5.3.1';
 
 const MOOD_SCORE = { GREAT: 5, GOOD: 4, CALM: 4, OKAY: 3, TIRED: 2, STRESSED: 2, LOW: 2, SAD: 1, ANGRY: 1 };
 const MOOD_EMOJI = { GREAT: '😄', GOOD: '🙂', CALM: '😌', OKAY: '😐', TIRED: '😴', STRESSED: '😤', LOW: '😔', SAD: '😢', ANGRY: '😠' };
