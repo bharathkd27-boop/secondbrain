@@ -1,7 +1,7 @@
 // Thai: the same daily lesson, quiz, letters, guide, words and tracing as the phone (own red / navy / gold look).
-import { st, h, register, changed, render, toast, JRandom, shuffled, epochDay, floorMod } from './core.js?v=5.3.1';
-import * as D from './data.js?v=5.3.1';
-import { WORDS, LETTERS, PHRASES, TONES } from './content/thai.js?v=5.3.1';
+import { st, h, register, changed, render, toast, JRandom, shuffled, epochDay, floorMod } from './core.js?v=5.4.1';
+import * as D from './data.js?v=5.4.1';
+import { WORDS, LETTERS, PHRASES, TONES } from './content/thai.js?v=5.4.1';
 
 const CLS = { MID: ['Mid class', 'gold'], HIGH: ['High class', 'red'], LOW: ['Low class', 'navy'] };
 const GUIDE = [

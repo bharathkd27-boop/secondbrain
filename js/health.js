@@ -1,8 +1,8 @@
 // Health: water, food (healthometer), fasting, sleep, mood, habits, routines, Couch-to-5K — the phone's rules and data.
-import { st, h, register, changed, render, toast, modal, closeModal } from './core.js?v=5.3.1';
-import * as D from './data.js?v=5.3.1';
-import { FOODS, WORSE, BETTER } from './content/foods.js?v=5.3.1';
-import * as MP from './messparse.js?v=5.3.1';
+import { st, h, register, changed, render, toast, modal, closeModal } from './core.js?v=5.4.1';
+import * as D from './data.js?v=5.4.1';
+import { FOODS, WORSE, BETTER } from './content/foods.js?v=5.4.1';
+import * as MP from './messparse.js?v=5.4.1';
 
 // ---------------- healthometer (Healthometer.kt) ----------------
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

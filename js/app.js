@@ -1,24 +1,36 @@
 // Second Brain web — login, sync loop and the screens.
-import * as S from './sync.js?v=5.3.1';
-import * as D from './data.js?v=5.3.1';
-import { $, h, st, toast, modal, closeModal, registry, setHooks } from './core.js?v=5.3.1';
+import * as S from './sync.js?v=5.4.1';
+import * as D from './data.js?v=5.4.1';
+import { $, h, st, toast, modal, closeModal, registry, setHooks } from './core.js?v=5.4.1';
 // v5.1 sections (each registers its screens with core.registry)
-import './timer.js?v=5.3.1';
-import './classes.js?v=5.3.1';
-import './calendar.js?v=5.3.1';
-import './health.js?v=5.3.1';
-import './money.js?v=5.3.1';
-import './thai.js?v=5.3.1';
-import './shelf.js?v=5.3.1';
-import './games.js?v=5.3.1';
-import './review.js?v=5.3.1';
-import './settings.js?v=5.3.1';
-import './news.js?v=5.3.1';
+import './timer.js?v=5.4.1';
+import './classes.js?v=5.4.1';
+import './calendar.js?v=5.4.1';
+import './health.js?v=5.4.1';
+import './money.js?v=5.4.1';
+import './thai.js?v=5.4.1';
+import './shelf.js?v=5.4.1';
+import './games.js?v=5.4.1';
+import './review.js?v=5.4.1';
+import './settings.js?v=5.4.1';
+import './news.js?v=5.4.1';
 
 const app = $('#app');
 
 const CFG = 'sb.cfg', DOC = 'sb.doc', BASE = 'sb.base';
 const ls = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} }, del: (k) => { try { localStorage.removeItem(k); } catch {} } };
+
+// v5.4 look: dark / light / follow the device. Kept in this browser only (never synced, not part of your data).
+const LOOK = 'sb.look';
+const lightMq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: light)') : null;
+function applyLook() {
+  const m = ls.get(LOOK) || 'dark', light = m === 'light' || (m === 'auto' && !!lightMq?.matches);
+  document.documentElement.dataset.theme = light ? 'light' : 'dark';
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', light ? '#FFF8EE' : '#0D0E1C');
+}
+applyLook(); lightMq?.addEventListener?.('change', applyLook);
+const lookSwitch = () => { const m = ls.get(LOOK) || 'dark'; return `<div class="look" role="group" aria-label="Look">${[['dark', '🌙 Dark'], ['light', '☀️ Light'], ['auto', '📱 Auto']].map(([k, l]) => `<button class="${m === k ? 'on' : ''}" data-a="setLook" data-v="${k}">${l}</button>`).join('')}</div>`; };
+registry.actions.setLook = (el) => { ls.set(LOOK, el.dataset.v); applyLook(); render(); };
 
 // ---------------------------------------------------------------- login / unlock
 function loginView(msg = '') {
@@ -147,7 +159,7 @@ function start() {
   clearInterval(pollTimer); pollTimer = setInterval(() => { if (document.visibilityState === 'visible') sync(); }, 60000);
 }
 async function startDemo() {
-  const { sampleDoc } = await import('./demo.js?v=5.3.1');
+  const { sampleDoc } = await import('./demo.js?v=5.4.1');
   Object.assign(st, { demo: true, doc: D.ensure(sampleDoc()), base: null, repo: 'demo (sample data)' });
   st.view = 'today'; render();
 }
@@ -172,28 +184,64 @@ function statusHtml() {
 }
 function renderStatus() { const el = $('#status'); if (el) el.innerHTML = statusHtml(); }
 
+let lastView = '';   // v5.4: the page fades in only when you move to another page
 function render() {
   if (!st.doc) return;
   const NAV = navList();
   const allViews = { ...VIEWS, ...registry.views };
-  const v = NAV.find((n) => n[0] === st.view) && allViews[st.view] ? st.view : 'today';
+  const v = (st.view === 'all' || NAV.find((n) => n[0] === st.view)) && allViews[st.view] ? st.view : 'today';
+  const short = { bookmarks: 'Saved', deadlines: 'Radar' };
+  const dock = DOCK.map((k) => NAV.find((n) => n[0] === k)).filter(Boolean);
   const focus = document.activeElement && document.activeElement.id;
   app.innerHTML = `
   <div class="shell">
     <aside class="side">
       <div class="brand small"><img src="icon.svg" alt="" width="28" height="28"><b>Second Brain</b></div>
+      <a class="allbtn ${v === 'all' ? 'on' : ''}" href="#/all">▦ All sections</a>
       <nav>${NAV.map(([k, e, l]) => `<a href="#/${k}" class="${k === v ? 'on' : ''}"><span>${e}</span>${l}</a>`).join('')}</nav>
       <div class="side-foot">
+        ${lookSwitch()}
         <div id="status" class="status">${statusHtml()}</div>
         ${st.demo ? '' : `<div class="row gap"><button data-a="syncNow">Sync now</button><button data-a="lock">Lock</button><button data-a="logout" class="ghost">Log out</button></div>`}
       </div>
     </aside>
-    <main class="main">${allViews[v]()}</main>
+    <main class="main ${v !== lastView ? 'enter' : ''}" data-view="${v}">${allViews[v]()}</main>
   </div>
+  <nav class="dock" aria-label="Sections">${dock.map(([k, e, l]) => `<a href="#/${k}" class="${k === v ? 'on' : ''}"><span>${e}</span><small>${h(short[k] || l)}</small></a>`).join('')}<a href="#/all" class="${v === 'all' ? 'on' : ''}"><span>▦</span><small>All</small></a></nav>
   <div id="modal"></div>`;
+  lastView = v;
+  const segOn = document.querySelector('.head .seg button.on');   // keep the chosen tab in view (sideways only)
+  if (segOn) { const s = segOn.parentElement; s.scrollLeft = segOn.offsetLeft - (s.clientWidth - segOn.offsetWidth) / 2; }
   if (focus && document.getElementById(focus)) document.getElementById(focus).focus();
   registry.after[v]?.();       // screens with a canvas / live clock wire themselves up here
 }
+
+// v5.4: the phone-style dock (narrow screens) and the All-sections page
+const DOCK = ['today', 'tasks', 'pc', 'news', 'health', 'shelf', 'bookmarks', 'money'];
+const GROUPS = [
+  ['Today', '#7C5CFF', ['today', 'review', 'journal', 'deadlines', 'games']],
+  ['Plan', '#1E88E5', ['tasks', 'calendar', 'notes', 'classes', 'timer']],
+  ['Career & learning', '#14B8A6', ['pc', 'news', 'shelf', 'bookmarks', 'thai']],
+  ['Health', '#E11D74', [['health', 'water', '💧', 'Water'], ['health', 'food', '🍽', 'Food'], ['health', 'fast', '⏳', 'Fasting'], ['health', 'sleep', '🌙', 'Sleep'],
+    ['health', 'mood', '💜', 'Mood'], ['health', 'habits', '🔥', 'Habits'], ['health', 'routines', '✨', 'Routines'], ['health', 'run', '🏃', 'Run']]],
+  ['Money', '#10B981', [['money', 'spend', '💸', 'Spending'], ['money', 'accounts', '🏦', 'Accounts'], ['money', 'cards', '💳', 'Credit cards'], ['money', 'owed', '🤝', 'Owed to me']]],
+  ['App', '#F59E0B', ['settings']],
+];
+function allView() {
+  const NAV = navList(), used = new Set();
+  const tile = (x) => {
+    if (Array.isArray(x)) { const [view, sub, e, l] = x; used.add(view); return NAV.some((n) => n[0] === view) ? `<a href="#/${view}" data-a="jumpSub" data-view="${view}" data-v="${sub}"><span>${e}</span>${h(l)}</a>` : ''; }
+    const n = NAV.find((y) => y[0] === x); if (!n) return ''; used.add(x);
+    return `<a href="#/${n[0]}"><span>${n[1]}</span>${h(n[2])}</a>`;
+  };
+  const groups = GROUPS.map(([title, tone, items]) => { const tiles = items.map(tile).join(''); return tiles ? `<section class="jump-group" style="--tone:${tone}"><h4>${h(title)}</h4><div class="jump">${tiles}</div></section>` : ''; }).join('');
+  const rest = NAV.filter((n) => !used.has(n[0]));
+  return `<header class="head"><div><h2>Everything</h2><p>Every section, one tap away</p></div></header>
+    <section class="card"><h3>Look <span class="muted small">this browser only</span></h3>${lookSwitch()}</section>
+    ${groups}${rest.length ? `<section class="jump-group"><h4>More</h4><div class="jump">${rest.map((n) => tile(n[0])).join('')}</div></section>` : ''}`;
+}
+registry.views.all = allView;
+registry.actions.jumpSub = (el) => { const key = { health: 'htab', money: 'mtab' }[el.dataset.view]; if (key) st.ui[key] = el.dataset.v; };
 
 // ---------------------------------------------------------------- shared bits
 /** PC tag (company / college admin / prep) for PC tasks, subject for curriculum ones. */

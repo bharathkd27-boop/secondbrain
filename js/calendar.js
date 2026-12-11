@@ -1,6 +1,6 @@
 // Calendar: month grid + the day's agenda (tasks, classes, chases, process dates, habits due).
-import { st, h, register, render } from './core.js?v=5.3.1';
-import * as D from './data.js?v=5.3.1';
+import { st, h, register, render } from './core.js?v=5.4.1';
+import * as D from './data.js?v=5.4.1';
 
 const hmOf = (t) => { const d = new Date(t); return d.getHours() * 60 + d.getMinutes(); };
 export function agenda(doc, day) {

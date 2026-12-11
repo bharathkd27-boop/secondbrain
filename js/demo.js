@@ -1,5 +1,5 @@
 // Sample data for "Try it with sample data" — never synced anywhere.
-import { at, addDays, startOfDay, chaseAt, isoDate } from './data.js?v=5.3.1';
+import { at, addDays, startOfDay, chaseAt, isoDate } from './data.js?v=5.4.1';
 
 export function sampleDoc() {
   const t = startOfDay(), n = Date.now();
@@ -21,6 +21,19 @@ export function sampleDoc() {
       { id: nid(), amount: 240, what: 'Zomato biryani', cat: 'Food', time: at(t, 13 * 60), src: 'SBI', place: '', splits: [] },
       { id: nid(), amount: 60, what: 'Auto', cat: 'Travel', time: at(t, 9 * 60), src: 'CASH', place: '', splits: [] },
       { id: nid(), amount: 899, what: 'Formal shirt', cat: 'Shopping', time: at(addDays(t, -3), 18 * 60), src: 'HDFC', place: '', splits: [] },
+      { id: nid(), amount: 1899, what: 'Myntra jacket', cat: 'Shopping', time: at(addDays(t, -1), 20 * 60), src: 'SBI', place: '', splits: [], card: 9001 },
+      { id: nid(), amount: 450, what: 'Swiggy', cat: 'Food', time: at(t, 12 * 60), src: 'SBI', place: '', splits: [], card: 9001 },
+    ],
+    moves: [
+      { id: 9200, t: n - 86400000 * 5, type: 'ADJUST', to: 'SBI', a: 18500, n: 'Balance set to ₹18,500' },
+      { id: 9201, t: n - 3600000, type: 'TRANSFER', from: 'SBI', a: 2000, n: '💳 HDFC Millennia bill' },
+    ],
+    // v5.4 sample credit cards (made-up)
+    cards: [
+      { id: 9001, n: 'HDFC Millennia', l4: '4821', lim: 75000, sd: 20, dd: new Date(addDays(t, 2)).getDate(), bill: 6240, min: 320, note: '5% back on Swiggy', t: n,
+        entries: [{ id: 9101, t: n - 3600000, type: 'PAY', a: 2000, n: '', from: 'SBI', mv: 9201 }],
+        emis: [{ id: 9301, n: 'iPhone 15', m: 6650, of: 12, p: 4, x: '' }, { id: 9302, n: 'Course fee', m: 3000, of: 3, p: 3, x: '' }] },
+      { id: 9002, n: 'Axis Neo', l4: '', lim: 40000, dd: 12, bill: 0, min: 0, note: '', t: n, entries: [], emis: [] },
     ],
     companies: [
       { id: nid(), name: 'Deloitte', contact: 'Asha Rao', phone: '', stage: 'UPDATES', next: chaseAt(0), attempts: 0, created: n, ptime: false, chT: false, dom: '',
