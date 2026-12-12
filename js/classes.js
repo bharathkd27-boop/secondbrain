@@ -1,6 +1,6 @@
 // Classes: week schedule, add / edit / delete, duplicate sessions, attendance with the phone's rules.
-import { st, h, register, changed, render, toast, modal, sheet, closeModal } from './core.js?v=5.4.1';
-import * as D from './data.js?v=5.4.1';
+import { st, h, register, changed, render, toast, modal, sheet, closeModal } from './core.js?v=6.1';
+import * as D from './data.js?v=6.1';
 
 export const SLOTS = [540, 645, 750, 885, 990];      // 9:00, 10:45, 12:30, 2:45, 4:30 — 90 min each
 const name = (c) => c.c.split(' · ')[0].replace(/\s*\([A-Z][A-Z0-9&]{1,7}\)\s*$/, '').trim() || D.code(c.c);

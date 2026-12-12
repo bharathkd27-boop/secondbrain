@@ -1,0 +1,170 @@
+{
+ "expect": {
+  "times": [
+   540,
+   645,
+   885
+  ],
+  "week": [
+   4,
+   5
+  ],
+  "later": [
+   6,
+   7,
+   9,
+   8
+  ],
+  "cells": {
+   "2026-12-07|645": "CS",
+   "2026-12-11|885": "BM",
+   "2026-12-07|540": "MOS",
+   "2026-12-10|540": "FM"
+  },
+  "overdue": [
+   2,
+   1
+  ],
+  "today": [
+   3,
+   10
+  ],
+  "days": [
+   "2026-12-07",
+   "2026-12-08",
+   "2026-12-09",
+   "2026-12-10",
+   "2026-12-11"
+  ]
+ },
+ "today": "2026-12-12",
+ "classes": [
+  {
+   "date": "2026-12-07",
+   "start": 540,
+   "course": "Marketing of Services (MOS) · S9",
+   "end": 630,
+   "id": 101
+  },
+  {
+   "date": "2026-12-07",
+   "start": 645,
+   "course": "Competitive Strategy (CS) · S10",
+   "end": 735,
+   "id": 102
+  },
+  {
+   "date": "2026-12-10",
+   "start": 540,
+   "course": "Financial Management (FM) · S4",
+   "end": 630,
+   "id": 103
+  },
+  {
+   "date": "2026-12-11",
+   "start": 885,
+   "course": "Brand Management (BM) · S7",
+   "end": 975,
+   "id": 104
+  },
+  {
+   "date": "2026-12-05",
+   "start": 540,
+   "course": "Old (OLD) · S1",
+   "end": 630,
+   "id": 105
+  }
+ ],
+ "tasks": [
+  {
+   "due": 1796963400000,
+   "created": 1,
+   "cat": "PC",
+   "id": 1,
+   "title": "t1",
+   "hasTime": true,
+   "done": false
+  },
+  {
+   "due": 1796754600000,
+   "created": 2,
+   "cat": "PC",
+   "id": 2,
+   "title": "t2",
+   "hasTime": false,
+   "done": false
+  },
+  {
+   "due": 1797013800000,
+   "created": 3,
+   "cat": "PC",
+   "id": 3,
+   "title": "t3",
+   "hasTime": false,
+   "done": false
+  },
+  {
+   "due": 1797136200000,
+   "created": 4,
+   "cat": "PC",
+   "id": 4,
+   "title": "t4",
+   "hasTime": true,
+   "done": false
+  },
+  {
+   "due": 1797532200000,
+   "created": 5,
+   "cat": "PC",
+   "id": 5,
+   "title": "t5",
+   "hasTime": false,
+   "done": false
+  },
+  {
+   "due": 1797618600000,
+   "created": 6,
+   "cat": "PC",
+   "id": 6,
+   "title": "t6",
+   "hasTime": false,
+   "done": false
+  },
+  {
+   "due": 1799605800000,
+   "created": 7,
+   "cat": "PC",
+   "id": 7,
+   "title": "t7",
+   "hasTime": false,
+   "done": false
+  },
+  {
+   "due": null,
+   "created": 50,
+   "cat": "PC",
+   "id": 8,
+   "title": "t8",
+   "hasTime": false,
+   "done": false
+  },
+  {
+   "due": null,
+   "created": 90,
+   "cat": "PC",
+   "id": 9,
+   "title": "t9",
+   "hasTime": false,
+   "done": false
+  },
+  {
+   "due": 1797013800000,
+   "created": 10,
+   "cat": "PC",
+   "id": 10,
+   "title": "t10",
+   "hasTime": false,
+   "done": false
+  }
+ ]
+}

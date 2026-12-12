@@ -1,0 +1,25 @@
+{
+ "next": 160,
+ "into": 90,
+ "total": 450,
+ "todayXp": 195,
+ "level": 4,
+ "today": "2026-12-12",
+ "bySource": {
+  "HABIT": 30,
+  "TASK": 20,
+  "SLEEP": 10,
+  "FOCUS": 185,
+  "RUN": 25,
+  "CLASS": 30,
+  "CONCEPT": 0,
+  "PC": 15,
+  "GAME": 20,
+  "MOOD": 10,
+  "NEWS": 40,
+  "REVISE": 0,
+  "THAI": 30,
+  "FAST": 20,
+  "WATER": 15
+ }
+}

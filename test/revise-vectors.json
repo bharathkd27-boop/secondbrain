@@ -1,0 +1,128 @@
+{
+ "news": [
+  {
+   "t": 1797035400000,
+   "ti": "Govt slaps anti-dumping duty on Chinese steel; DGTR probe",
+   "l": "https://n/1"
+  },
+  {
+   "t": 1796959800000,
+   "ti": "Quick commerce price war: discounts deepen",
+   "l": "https://n/2"
+  },
+  {
+   "t": 1796992200000,
+   "ti": "Sensex falls 600 points as FPI outflows continue",
+   "l": "https://n/3"
+  }
+ ],
+ "expect": {
+  "boxes": {
+   "eco-mpt": [
+    1,
+    "2026-12-13"
+   ],
+   "eco-cad": [
+    1,
+    "2026-12-12"
+   ],
+   "mkt-stp": [
+    3,
+    "2026-12-14"
+   ],
+   "fin-npv": [
+    0,
+    "2026-12-11"
+   ]
+  },
+  "pickWithNotes": [
+   "ib-fdi-fpi",
+   "Sensex falls 600 points as FPI outflows continue",
+   "https://n/3"
+  ],
+  "reelsWeek": [
+   95,
+   150,
+   2,
+   -37
+  ],
+  "doneToday": 1,
+  "pickNoNews": "fin-payout",
+  "queue": [
+   "fin-npv",
+   "eco-cad",
+   "eco-inflation-target",
+   "fin-wacc",
+   "mkt-positioning",
+   "eco-fiscal-deficit",
+   "fin-irr"
+  ],
+  "hash": -489534477
+ },
+ "notes": [{
+  "c": "ib-antidumping",
+  "t": 1796790600000,
+  "u": "",
+  "h": "",
+  "x": "x",
+  "id": 1
+ }],
+ "log": [
+  {
+   "c": "mkt-stp",
+   "t": 1796272200000,
+   "id": 100,
+   "ok": true
+  },
+  {
+   "c": "mkt-stp",
+   "t": 1796358600000,
+   "id": 101,
+   "ok": true
+  },
+  {
+   "c": "mkt-stp",
+   "t": 1796617800000,
+   "id": 102,
+   "ok": true
+  },
+  {
+   "c": "fin-npv",
+   "t": 1796877000000,
+   "id": 103,
+   "ok": false
+  },
+  {
+   "c": "eco-cad",
+   "t": 1796963400000,
+   "id": 104,
+   "ok": true
+  },
+  {
+   "c": "eco-mpt",
+   "t": 1797042600000,
+   "id": 105,
+   "ok": true
+  }
+ ],
+ "today": "2026-12-12",
+ "subjects": [
+  "ECO",
+  "FIN",
+  "MKT"
+ ],
+ "reels": {
+  "2026-12-03": {
+   "s": "L",
+   "i": 90,
+   "y": 10
+  },
+  "2026-12-10": {"m": 45},
+  "2026-12-11": {
+   "s": "S",
+   "i": 30,
+   "y": 20
+  },
+  "2026-12-02": {"i": 60}
+ }
+}

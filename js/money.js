@@ -1,6 +1,7 @@
 // Money: spending, accounts (SBI / HDFC / Cash) with balances, money in / transfers, splits and who owes you.
-import { st, h, register, changed, render, toast, modal, closeModal } from './core.js?v=5.4.1';
-import * as D from './data.js?v=5.4.1';
+import { st, h, register, changed, render, toast, modal, closeModal } from './core.js?v=6.1';
+import * as D from './data.js?v=6.1';
+import { moneyTop } from './layouts.js?v=6.1';
 
 const ACCTS = D.ACCOUNTS;
 const CAT_EMOJI = { Food: '🍔', Travel: '🚕', Shopping: '🛍️', Academics: '📚', 'Health & Fitness': '💪', 'Bills & Recharge': '📱', Fun: '🎉', Other: '🏷️' };
@@ -51,7 +52,9 @@ function view() {
   const top = Math.max(1, ...Object.values(byCat));
   const today = D.isoDate(Date.now()), checked = doc.moneyChecks.includes(today);
   const places = doc.places || {};
+  // v6.0: the template's Money page — net position, 01 Accounts, 02 Credit cards on top of Spending
   return `<header class="head"><h2>Money</h2><div class="big">${D.rupees(total)} <span class="muted small">this month</span></div>${tabs}</header>
+  ${moneyTop(doc)}
   <section class="card"><form id="mExp" class="grid-form">
     <input name="amount" type="number" step="0.01" min="0" placeholder="₹ amount" required>
     <input name="what" placeholder="What for?" required>

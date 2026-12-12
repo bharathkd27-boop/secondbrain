@@ -1,5 +1,5 @@
 // Sample data for "Try it with sample data" — never synced anywhere.
-import { at, addDays, startOfDay, chaseAt, isoDate } from './data.js?v=5.4.1';
+import { at, addDays, startOfDay, chaseAt, isoDate } from './data.js?v=6.1';
 
 export function sampleDoc() {
   const t = startOfDay(), n = Date.now();
@@ -14,6 +14,8 @@ export function sampleDoc() {
       { id: nid(), title: 'Submit FM assignment', cat: 'CURRICULUM', due: at(addDays(t, 3), 9 * 60), hasTime: false, done: false, created: n },
       { id: nid(), title: 'Exam: MOS end-term', cat: 'CURRICULUM', due: at(addDays(t, 9), 9 * 60), hasTime: false, done: false, created: n },
       { id: nid(), title: 'BM report', cat: 'CURRICULUM', due: at(addDays(t, -1), 9 * 60), hasTime: false, done: false, created: n },
+      { id: nid(), title: 'Placement committee meeting', cat: 'PC', tag: 'ADMIN', due: at(addDays(t, 2), 17 * 60), hasTime: true, done: false, created: n },
+      { id: nid(), title: 'Guesstimates: 5 a day', cat: 'PC', tag: 'PREP', due: at(t, 21 * 60), hasTime: false, done: false, created: n, rep: 1 },
       { id: nid(), title: 'Laundry', cat: 'HEALTH', due: at(t, 9 * 60), hasTime: false, done: true, doneAt: n - 3600000, created: n, rep: 7 },
     ],
     notes: [{ id: nid(), text: 'GD topics to read: EV policy, UPI abroad, AI in hiring.', time: n - 7200000 }],
@@ -27,6 +29,22 @@ export function sampleDoc() {
     moves: [
       { id: 9200, t: n - 86400000 * 5, type: 'ADJUST', to: 'SBI', a: 18500, n: 'Balance set to ₹18,500' },
       { id: 9201, t: n - 3600000, type: 'TRANSFER', from: 'SBI', a: 2000, n: '💳 HDFC Millennia bill' },
+    ],
+    // v5.8 sample revision, concept journal and reels (made-up)
+    revLog: [['eco-mpt', -9, 1], ['eco-mpt', -8, 1], ['fin-wacc', -3, 0], ['mkt-stp', -1, 1], ['eco-cad', 0, 1], ['fin-npv', 0, 1], ['ib-tariff', 0, 0]]
+      .map(([c, back, ok], i) => ({ id: 9500 + i, t: at(addDays(t, back), 8 * 60 + i), c, ok: !!ok })),
+    conceptNotes: [{ id: 9600, t: at(addDays(t, -2), 22 * 60), c: 'mkt-pricing', h: 'Quick commerce apps deepen discounts in metro cities', u: '', x: 'Penetration pricing to win share before raising fees; works only if habits stick.' }],
+    reels: Object.fromEntries([[1, 25, 10, 'L'], [2, 40, 0], [3, 30, 20, 'S'], [4, 20, 0], [5, 35, 0], [6, 15, 30, 'S'], [7, 30, 0],
+      [8, 60, 30, 'S'], [9, 70, 0], [10, 55, 0], [11, 80, 20, 'S'], [12, 45, 0], [13, 65, 0], [14, 50, 0]].map(([b, i, y, s]) => [d(-b), { i, y, s: s || null, m: null }])),
+    // v5.5 sample deep-focus history (made-up)
+    focusTarget: 25, focusChecked: isoDate(addDays(t, -((new Date(t).getDay() + 6) % 7) - 7)),
+    focusSessions: [[1, 34, 'VIDEO'], [2, 28, 'BOOK'], [4, 31, 'BOOK'], [5, 26, 'VIDEO'], [8, 40, 'BOOK'], [9, 22, 'READ'], [15, 29, 'BOOK'], [22, 18, 'VIDEO'], [30, 15, 'BOOK']]
+      .map(([back, m, k], i) => ({ id: 9300 + i, s: at(addDays(t, -back), 21 * 60), e: at(addDays(t, -back), 21 * 60) + m * 60000, m, tg: 25,
+        n: k === 'BOOK' ? 'Thinking, Fast and Slow' : k === 'VIDEO' ? 'Damodaran: Valuation lecture' : 'The Ken: quick commerce', k, p: k === 'BOOK' ? 14 : 0, x: '' })),
+    focusQueue: [
+      { id: 9401, n: 'Thinking, Fast and Slow', k: 'BOOK', m: 360, d: false, t: 1, u: '' },
+      { id: 9402, n: 'The Ken: Why quick commerce burns cash', k: 'READ', m: 22, d: false, t: 2, u: '' },
+      { id: 9403, n: 'Aswath Damodaran: Valuation lecture 3', k: 'VIDEO', m: 78, d: false, t: 3, u: '' },
     ],
     // v5.4 sample credit cards (made-up)
     cards: [

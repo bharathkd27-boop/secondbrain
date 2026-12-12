@@ -1,6 +1,7 @@
 // Shelf: what you're reading / watching — same items as the phone. Search: Open Library (books) and TVmaze (series).
-import { st, h, register, changed, render, toast, modal, sheet, closeModal } from './core.js?v=5.4.1';
-import * as D from './data.js?v=5.4.1';
+import { st, h, register, changed, render, toast, modal, sheet, closeModal } from './core.js?v=6.1';
+import * as D from './data.js?v=6.1';
+import { nsec, ltile } from './layouts.js?v=6.1';
 
 const KINDS = { BOOK: ['Book', '📖'], MOVIE: ['Movie', '🎬'], SERIES: ['Series', '📺'], VIDEO: ['Video', '▶️'], OTHER: ['Other', '🎞️'] };
 const READ = ['Kindle', 'Paperback', 'Hardcover', 'Kindle Unlimited', 'Audible', 'Google Play Books', 'Apple Books', 'Library', 'PDF / ePub', 'Borrowed', 'Other'];
@@ -17,6 +18,14 @@ function card(m) {
     ${(m.r || []).length ? `<div class="chips">${m.r.slice(0, 3).map((r) => `<span class="chip">${h(r.s)} ${h(r.v)}${h(r.o || '')}</span>`).join('')}</div>` : ''}</div></article>`;
 }
 
+/** v6.1: one item as a dense row — small cover, title, progress bar, % badge. */
+function shRow(m) {
+  const p = pct(m), [kl, ke] = KINDS[m.k] || KINDS.OTHER, img = safeImg(m.img);
+  return `<div class="shrow clickable" data-a="shOpen" data-id="${m.id}"><span class="cov" ${img ? `style="background-image:url('${h(img)}')"` : ''}>${img ? '' : ke}</span>
+    <div class="grow"><b>${h(m.ti)}</b><div class="muted small">${h([kl, `${m.p || 0}${m.tot ? ' / ' + m.tot : ''} ${unit(m)}s`, m.by].filter(Boolean).join(' · '))}</div>${p != null ? `<div class="pb"><i style="width:${p * 100}%"></i></div>` : ''}</div>
+    <span class="pbd gold inl">${p != null ? Math.round(p * 100) + '%' : h(kl.toUpperCase())}</span></div>`;
+}
+
 function view() {
   const doc = st.doc; doc.media ||= [];
   const tab = st.ui.shTab || 'reading';
@@ -24,8 +33,11 @@ function view() {
   const cur = list.filter((m) => !m.f).sort((a, b) => (b.a || 0) - (a.a || 0)), fin = list.filter((m) => m.f).sort((a, b) => b.f - a.f);
   return `<header class="head"><h2>Shelf</h2><div class="seg">${[['reading', '📖 Reading'], ['watching', '🎬 Watching']].map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" data-a="shTab" data-v="${k}">${l}</button>`).join('')}</div>
     <button class="primary" data-a="shAdd">+ Add</button></header>
-  <section class="cards">${cur.map(card).join('') || `<section class="card"><p class="muted">Nothing ${books ? 'being read' : 'being watched'} right now.</p></section>`}</section>
-  ${fin.length ? `<h3 class="mt">Finished</h3><section class="cards">${fin.map(card).join('')}</section>` : ''}`;
+  ${nsec(books ? 'amber' : 'sky', 1, books ? 'Currently reading' : 'Currently watching', cur.map(shRow).join('') || `<p class="muted">Nothing ${books ? 'being read' : 'being watched'} right now.</p>`, cur.length)}
+  ${(() => { const y = new Date().getFullYear(), yr = fin.filter((m) => new Date(m.f).getFullYear() === y);   // v6.1: the template's "Finished this year" tiles
+    const kinds = books ? [['BOOK', 'Books']] : [['MOVIE', 'Films'], ['SERIES', 'Series'], ['VIDEO', 'Videos']];
+    return fin.length ? nsec('green', 2, 'Finished this year', `<div class="ptiles ${kinds.length === 1 ? 'three' : 'three'}">${kinds.map(([k, l]) => ltile(l, String(yr.filter((m) => m.k === k).length), String(y))).join('')}${ltile('All time', String(fin.length), 'finished')}</div>
+      <section class="cards" style="margin-top:10px">${fin.map(card).join('')}</section>`, yr.length) : ''; })()}`;
 }
 
 async function search(q, kind) {

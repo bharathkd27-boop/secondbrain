@@ -54,7 +54,7 @@ try {
   const daily = await fetch('android-daily.json', { cache: 'no-store' }).then((x) => x.ok ? x.json() : null).catch(() => null);
   if (!daily) ok('android-daily.json present (run the Android tests first)', false);
   else {
-    const G = await import('../js/games.js?v=5.4.1'), T = await import('../js/thai.js?v=5.4.1'), TH = await import('../js/content/thai.js?v=5.4.1');
+    const G = await import('../js/games.js?v=6.1'), T = await import('../js/thai.js?v=6.1'), TH = await import('../js/content/thai.js?v=6.1');
     for (const v of daily) {
       const day = D.parseIso(v.day);
       ok(`${v.day}: daily word`, G.answerFor(day) === v.word, `${G.answerFor(day)} vs ${v.word}`);
@@ -67,7 +67,7 @@ try {
     }
   }
   // tracing score (same rules as the phone's TraceScore)
-  const T2 = await import('../js/thai.js?v=5.4.1');
+  const T2 = await import('../js/thai.js?v=6.1');
   const bar = Array(72 * 72).fill(false); for (let y = 16; y <= 55; y++) for (let x = 34; x <= 37; x++) bar[y * 72 + x] = true;
   const good = T2.traceScore(bar, [[[35.5, 16], [35.5, 55]]]), half = T2.traceScore(bar, [[[35.5, 16], [35.5, 30]]]);
   const scrib = T2.traceScore(bar, Array.from({ length: 13 }, (_, i) => [[0, 4 + i * 6], [71, 4 + i * 6]]));
@@ -76,7 +76,7 @@ try {
   const mv = await fetch('mess-vectors.json', { cache: 'no-store' }).then((x) => x.ok ? x.json() : null).catch(() => null);
   if (!mv) ok('mess-vectors.json present (run the Android tests first)', false);
   else {
-    const MP = await import('../js/messparse.js?v=5.4.1');
+    const MP = await import('../js/messparse.js?v=6.1');
     // (the phone's JSON doesn't keep key order — compare per key; dish order is compared exactly)
     const byKey = (o) => JSON.stringify(Object.keys(o).sort().map((k) => [k, o[k]]));
     for (const v of mv) {
@@ -84,6 +84,92 @@ try {
       ok(`mess menu: ${v.name}`, byKey(r.menu) === byKey(v.menu) && JSON.stringify(r.skipped) === JSON.stringify(v.skipped), JSON.stringify(r));
     }
   }
+  // ---- v5.5 deep focus: the same rules as V53Test (Android) ----
+  const F = await import('../js/focus.js?v=6.1');
+  const day = (iso) => D.parseIso(iso), ses = (iso, m, tg = 25) => ({ id: Math.random(), s: day(iso) + 20 * 3600000, m, tg, k: 'BOOK', n: 'x' });
+  // Dec 2026: hits on 6,7,8,10,11,12 and Dec 9 missed → mended; Dec 5 missed and Dec 4 missed → stops
+  const hits = ['2026-12-06', '2026-12-07', '2026-12-08', '2026-12-10', '2026-12-11', '2026-12-12'].map((d) => ses(d, 30));
+  const sk = F.streak(hits, day('2026-12-12'));
+  ok('focus streak mends one missed day', sk.days === 7 && sk.mended.has(day('2026-12-09')), JSON.stringify([sk.days, [...sk.mended]]));
+  ok('focus: today not done yet keeps the streak', F.streak(hits.slice(0, 5), day('2026-12-12')).days === 6);
+  ok('focus: two missed days are not mended', F.streak([ses('2026-12-07', 30), ses('2026-12-10', 30), ses('2026-12-11', 30)], day('2026-12-11')).days === 2);
+  ok('focus: short sessions do not hit', !F.dayHit([ses('2026-12-11', 20), ses('2026-12-11', 20)], day('2026-12-11')));
+  const lastWk = ['2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04'].map((d) => ses(d, 26));
+  const up = F.raise(lastWk, 25, null, day('2026-12-09'));
+  ok('focus target grows after 5 good days, once a week', up[0] === 30 && up[1] === '2026-11-30' && F.raise(lastWk, 30, up[1], day('2026-12-10')) === null);
+  ok('focus: 4 days does not raise', F.raise(lastWk.slice(1), 25, null, day('2026-12-09'))[0] === 25);
+  const fd = { focusSessions: [], focusQueue: [{ id: 5, n: 'Book', k: 'BOOK', d: false }], focusTarget: 25, tasks: [], notes: [] };
+  F.startFocus(fd, 'Book', 'BOOK', 5, 1000); F.startFocus(fd, 'Other', 'READ', null, 2000);
+  fd.focusRun.pa = 1000 + 30 * 60000; fd.focusRun.pm = 0;   // paused after 30 min…
+  fd.focusRun.pm = 15 * 60000; delete fd.focusRun.pa;        // …for 15 min, then resumed
+  const sv = F.endFocus(fd, 12, 'ok', true, 1000 + 60 * 60000);
+  ok('focus: pauses left out, second start ignored, queue item finished', sv.m === 45 && sv.n === 'Book' && fd.focusQueue[0].d === true && !fd.focusRun, JSON.stringify(sv));
+  F.startFocus(fd, 'Tiny', 'READ', null, 0); ok('focus: under a minute is not kept', F.endFocus(fd, 0, '', false, 50000) === null && fd.focusSessions.length === 1);
+  const cv = F.curve([ses('2026-12-08', 52), ses('2026-12-09', 31), ses('2026-12-01', 40)], day('2026-12-12'), 3);
+  ok('focus curve = longest per week', cv.map((x) => x[1]).join() === '0,40,52' && F.minutes([ses('2026-12-08', 52), ses('2026-12-09', 31)], F.weekStart(day('2026-12-12'))) === 83);
+  // ---- v5.7 Level + XP: the phone (V55Test) wrote a sample and its own answer; the web must get the same ----
+  const XP = await import('../js/xp.js?v=6.1');
+  const xd = await fetch('xp-doc.json', { cache: 'no-store' }).then((x) => x.ok ? x.json() : null).catch(() => null);
+  const xe = await fetch('xp-expected.json', { cache: 'no-store' }).then((x) => x.ok ? x.json() : null).catch(() => null);
+  ok('xp sample from the phone is here', !!(xd && xe));
+  if (xd && xe) {
+    const xs = XP.state(xd, xe.today), bs = XP.bySource(xs.gains);
+    ok('xp: same total, level and today as the phone', xs.total === xe.total && xs.level === xe.level && xs.into === xe.into && xs.next === xe.next && xs.today === xe.todayXp, JSON.stringify([xs.total, xs.level, xs.into, xs.today]));
+    ok('xp: same XP for every source as the phone', Object.keys(xe.bySource).every((k) => bs[k] === xe.bySource[k]), JSON.stringify(bs));
+  }
+  ok('xp level curve', XP.need(1) === 100 && XP.need(12) === 320 && XP.state({}, '2026-12-12').level === 1);
+  // ---- v5.8 revision / concept of the day / reels: replay the phone's V56Test vectors ----
+  const RV = await import('../js/revise.js?v=6.1');
+  const rv = await fetch('revise-vectors.json', { cache: 'no-store' }).then((x) => x.ok ? x.json() : null).catch(() => null);
+  ok('revise vectors from the phone are here', !!rv);
+  if (rv) {
+    const ex = rv.expect, cards = RV.CARDS.filter((c) => rv.subjects.includes(c.s));
+    const stt = RV.states(rv.log);
+    ok('revise: same card boxes and due days as the phone', Object.keys(ex.boxes).every((k) => stt[k] && stt[k].box === ex.boxes[k][0] && stt[k].due === ex.boxes[k][1]) && Object.keys(stt).length === Object.keys(ex.boxes).length, JSON.stringify(stt));
+    const qq = RV.queue(rv.today, cards, rv.log).map((c) => c.id);
+    ok('revise: same 8-a-day queue as the phone', JSON.stringify(qq) === JSON.stringify(ex.queue) && RV.doneToday(rv.today, rv.log) === ex.doneToday, JSON.stringify(qq));
+    const pk = RV.pick(rv.today, [...cards, ...RV.CARDS.filter((c) => c.s === 'IB')], rv.news, rv.notes);
+    ok('concept of the day: same pick from the news as the phone', pk && pk.c === ex.pickWithNotes[0] && pk.h === ex.pickWithNotes[1] && pk.u === ex.pickWithNotes[2], JSON.stringify(pk));
+    ok('concept of the day: same steady pick with no news', RV.pick(rv.today, cards, [], []).c === ex.pickNoNews && RV.hash('2026-12-12eco-mpt') === ex.hash);
+    const rw = RV.reelsWeek(rv.today, rv.reels);
+    ok('reels: same week-on-week change as the phone', JSON.stringify([rw.thisWeek, rw.lastWeek, rw.days, rw.pct]) === JSON.stringify(ex.reelsWeek), JSON.stringify(rw));
+  }
+  ok('concept bank: 80 cards, 8 subjects, unique ids', RV.CARDS.length === 80 && RV.SUBJECTS.length === 8 && new Set(RV.CARDS.map((c) => c.id)).size === 80);
+  // ---- v5.9 the 6-button bar (Today · Plan · + · Career · Learn · Life) and its pills ----
+  const P = await import('../js/poster.js?v=6.1');
+  const allPages = ['today', 'review', 'tasks', 'calendar', 'classes', 'timer', 'notes', 'deadlines', 'pc', 'admin', 'prep', 'news', 'shelf', 'bookmarks', 'thai', 'revise', 'focus', 'games', 'health', 'money', 'settings'];
+  const fakeNav = allPages.map((k) => [k, '', k]);
+  ok('bar: six buttons, Health and Money under Life', JSON.stringify(Object.keys(P.GROUPS)) === JSON.stringify(['today', 'plan', 'career', 'learn', 'life']) && P.groupOf('money') === 'life' && P.groupOf('health') === 'life' && P.groupOf('admin') === 'career');
+  ok('bar: every page belongs to one button', allPages.every((k) => P.groupOf(k)));
+  const lifeP = P.dockPills('money', fakeNav);
+  ok('bar: Life pills cover Health tabs, Money tabs and Settings', lifeP.length === 13 && lifeP.filter((p) => p[2]).length === 1 && lifeP.some((p) => p[1].includes('Settings')), JSON.stringify(lifeP.map((p) => p[1])));
+  ok('bar: Career pills are Pipeline, College admin, My prep', JSON.stringify(P.dockPills('admin', fakeNav).map((p) => [p[0], p[2]])) === JSON.stringify([['#/pc', false], ['#/admin', true], ['#/prep', false]]));
+  const htmlBar = P.dockHtml('pc', fakeNav);
+  // ---- v6.0 inner page layouts: replay the phone's V58Test vectors (task urgency boxes, week timetable) ----
+  const LY = await import('../js/layouts.js?v=6.1');
+  const lv = await fetch('layout-vectors.json', { cache: 'no-store' }).then((x) => x.ok ? x.json() : null).catch(() => null);
+  ok('layout vectors from the phone are here', !!lv);
+  if (lv) {
+    const DD = await import('../js/data.js?v=6.1');
+    const [y, m, d] = lv.today.split('-').map(Number), tMs = new Date(y, m - 1, d).getTime();
+    const sameDay = DD.isoDate(Date.now()) === lv.today;
+    const bb = LY.buckets(lv.tasks, tMs), ids = (l) => JSON.stringify(l.map((t) => t.id));
+    ok('tasks: same Overdue / Today / This week / Later boxes as the phone', !sameDay || (ids(bb.overdue) === JSON.stringify(lv.expect.overdue) && ids(bb.today) === JSON.stringify(lv.expect.today)
+      && ids(bb.week) === JSON.stringify(lv.expect.week) && ids(bb.later) === JSON.stringify(lv.expect.later)), JSON.stringify([bb.overdue, bb.today, bb.week, bb.later].map((l) => l.map((t) => t.id))));
+    const wg = LY.weekGrid(lv.today, lv.classes.map((c) => ({ id: c.id, c: c.course, d: c.date, s: c.start, e: c.end })));
+    const cellsW = Object.fromEntries(Object.entries(wg.cells).map(([k, c]) => [k, DD.code(c.c)]));
+    ok('timetable: same days, times and cells as the phone', JSON.stringify(wg.days) === JSON.stringify(lv.expect.days) && JSON.stringify(wg.times) === JSON.stringify(lv.expect.times)
+      && JSON.stringify(Object.keys(cellsW).sort().map((k) => [k, cellsW[k]])) === JSON.stringify(Object.keys(lv.expect.cells).sort().map((k) => [k, lv.expect.cells[k]])), JSON.stringify(cellsW));
+  }
+  ok('badges: TODAY / 1 DAY / 2 DAYS / LATE', (() => { const t0 = new Date(2026, 11, 12).getTime(), dd = (n) => new Date(2026, 11, 12 + n).getTime();
+    return LY.daysBadge(t0, t0) === 'TODAY' && LY.daysBadge(dd(1), t0) === '1 DAY' && LY.daysBadge(dd(2), t0) === '2 DAYS' && LY.daysBadge(dd(-1), t0) === 'LATE'; })());
+  ok('section box html', LY.nsec('red', 1, 'Overdue', 'x', 2).includes('<b class="nn">01</b>') && LY.nsec('red', 1, 'Overdue', 'x', 2).includes('tone-red'));
+  // ---- v6.1 company page: stage strip + hero ----
+  ok('stage strip: past gold, current red', (() => { const s = LY.stageStrip('CONFIRMED'); return (s.match(/class="past"/g) || []).length === 3 && s.includes('class="now">Fixed'); })());
+  ok('stage strip: rejected shows no current stage', !LY.stageStrip('REJECTED').includes('class="now"'));
+  ok('company hero: stage line + POC count', (() => { const x = LY.companyHero({ name: 'Deloitte', stage: 'PROCESS', pdate: new Date(2026, 11, 15).getTime(), pocs: [{ n: 'A' }], attempts: 2 });
+    return x.includes('IN PROCESS · PROCESS DAY 15 DEC') && x.includes('1 POC<') && x.includes('2 NO REPLY'); })());
+  ok('bar html: 5 links + the red +', (htmlBar.match(/class="dock pdock"[\s\S]*<\/nav>$/)[0].match(/<a /g) || []).length === 5 && htmlBar.includes('data-a="pPlus"') && htmlBar.includes('Life'));
 } catch (e) { ok('crashed: ' + e.message, false); }
 window.testResults = results;
 document.title = results.every((x) => x[1]) ? 'PASS' : 'FAIL';

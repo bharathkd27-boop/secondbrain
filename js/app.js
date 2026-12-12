@@ -1,19 +1,23 @@
 // Second Brain web — login, sync loop and the screens.
-import * as S from './sync.js?v=5.4.1';
-import * as D from './data.js?v=5.4.1';
-import { $, h, st, toast, modal, closeModal, registry, setHooks } from './core.js?v=5.4.1';
+import * as S from './sync.js?v=6.1';
+import * as D from './data.js?v=6.1';
+import { $, h, st, toast, modal, closeModal, registry, setHooks } from './core.js?v=6.1';
 // v5.1 sections (each registers its screens with core.registry)
-import './timer.js?v=5.4.1';
-import './classes.js?v=5.4.1';
-import './calendar.js?v=5.4.1';
-import './health.js?v=5.4.1';
-import './money.js?v=5.4.1';
-import './thai.js?v=5.4.1';
-import './shelf.js?v=5.4.1';
-import './games.js?v=5.4.1';
-import './review.js?v=5.4.1';
-import './settings.js?v=5.4.1';
-import './news.js?v=5.4.1';
+import './timer.js?v=6.1';
+import './classes.js?v=6.1';
+import './calendar.js?v=6.1';
+import './health.js?v=6.1';
+import './money.js?v=6.1';
+import './thai.js?v=6.1';
+import './shelf.js?v=6.1';
+import './games.js?v=6.1';
+import './review.js?v=6.1';
+import './settings.js?v=6.1';
+import './news.js?v=6.1';
+import { focusTodayCard } from './focus.js?v=6.1';
+import './revise.js?v=6.1';
+import * as L from './layouts.js?v=6.1';   // v6.0: the template's inner page layouts
+import { tickerHtml, todayTop, statLine, masthead, dockHtml } from './poster.js?v=6.1';
 
 const app = $('#app');
 
@@ -159,7 +163,7 @@ function start() {
   clearInterval(pollTimer); pollTimer = setInterval(() => { if (document.visibilityState === 'visible') sync(); }, 60000);
 }
 async function startDemo() {
-  const { sampleDoc } = await import('./demo.js?v=5.4.1');
+  const { sampleDoc } = await import('./demo.js?v=6.1');
   Object.assign(st, { demo: true, doc: D.ensure(sampleDoc()), base: null, repo: 'demo (sample data)' });
   st.view = 'today'; render();
 }
@@ -169,10 +173,11 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 
 // ---------------------------------------------------------------- shell
 // order in the sidebar; sections from other modules slot in by name
-const ORDER = ['today', 'tasks', 'calendar', 'timer', 'classes', 'pc', 'deadlines', 'news', 'health', 'thai', 'shelf', 'bookmarks', 'notes', 'money', 'journal', 'games', 'review', 'settings'];
+const ORDER = ['today', 'tasks', 'calendar', 'timetable', 'timer', 'classes', 'pc', 'admin', 'prep', 'deadlines', 'news', 'health', 'thai', 'shelf', 'bookmarks', 'notes', 'money', 'journal', 'games', 'review', 'settings'];
 const BASE_NAV = [
   ['today', '🏠', 'Today'], ['tasks', '✅', 'Tasks'], ['pc', '📞', 'PC'], ['deadlines', '📡', 'Deadlines'],
   ['bookmarks', '🔖', 'Bookmarks'], ['notes', '📝', 'Notes'], ['journal', '✍️', 'Journal'],
+  ['admin', '🗂️', 'College admin'], ['prep', '🎯', 'My prep'],   // v5.9: Career pages (PC tasks tagged ADMIN / PREP)
 ];
 const navList = () => [...BASE_NAV, ...registry.nav].filter((n, i, a) => a.findIndex((x) => x[0] === n[0]) === i)
   .sort((a, b) => ORDER.indexOf(a[0]) - ORDER.indexOf(b[0]));
@@ -197,6 +202,7 @@ function render() {
   <div class="shell">
     <aside class="side">
       <div class="brand small"><img src="icon.svg" alt="" width="28" height="28"><b>Second Brain</b></div>
+      <button class="plusw" data-a="pPlus">+ ADD ANYTHING</button>
       <a class="allbtn ${v === 'all' ? 'on' : ''}" href="#/all">▦ All sections</a>
       <nav>${NAV.map(([k, e, l]) => `<a href="#/${k}" class="${k === v ? 'on' : ''}"><span>${e}</span>${l}</a>`).join('')}</nav>
       <div class="side-foot">
@@ -207,9 +213,10 @@ function render() {
     </aside>
     <main class="main ${v !== lastView ? 'enter' : ''}" data-view="${v}">${allViews[v]()}</main>
   </div>
-  <nav class="dock" aria-label="Sections">${dock.map(([k, e, l]) => `<a href="#/${k}" class="${k === v ? 'on' : ''}"><span>${e}</span><small>${h(short[k] || l)}</small></a>`).join('')}<a href="#/all" class="${v === 'all' ? 'on' : ''}"><span>▦</span><small>All</small></a></nav>
+  ${dockHtml(v, NAV)}
   <div id="modal"></div>`;
   lastView = v;
+  masthead(document.querySelector('.main'));   // v5.6: date block | title card | red block on every page
   const segOn = document.querySelector('.head .seg button.on');   // keep the chosen tab in view (sideways only)
   if (segOn) { const s = segOn.parentElement; s.scrollLeft = segOn.offsetLeft - (s.clientWidth - segOn.offsetWidth) / 2; }
   if (focus && document.getElementById(focus)) document.getElementById(focus).focus();
@@ -221,7 +228,7 @@ const DOCK = ['today', 'tasks', 'pc', 'news', 'health', 'shelf', 'bookmarks', 'm
 const GROUPS = [
   ['Today', '#7C5CFF', ['today', 'review', 'journal', 'deadlines', 'games']],
   ['Plan', '#1E88E5', ['tasks', 'calendar', 'notes', 'classes', 'timer']],
-  ['Career & learning', '#14B8A6', ['pc', 'news', 'shelf', 'bookmarks', 'thai']],
+  ['Career & learning', '#14B8A6', ['focus', 'revise', 'pc', 'news', 'shelf', 'bookmarks', 'thai']],
   ['Health', '#E11D74', [['health', 'water', '💧', 'Water'], ['health', 'food', '🍽', 'Food'], ['health', 'fast', '⏳', 'Fasting'], ['health', 'sleep', '🌙', 'Sleep'],
     ['health', 'mood', '💜', 'Mood'], ['health', 'habits', '🔥', 'Habits'], ['health', 'routines', '✨', 'Routines'], ['health', 'run', '🏃', 'Run']]],
   ['Money', '#10B981', [['money', 'spend', '💸', 'Spending'], ['money', 'accounts', '🏦', 'Accounts'], ['money', 'cards', '💳', 'Credit cards'], ['money', 'owed', '🤝', 'Owed to me']]],
@@ -241,13 +248,29 @@ function allView() {
     ${groups}${rest.length ? `<section class="jump-group"><h4>More</h4><div class="jump">${rest.map((n) => tile(n[0])).join('')}</div></section>` : ''}`;
 }
 registry.views.all = allView;
-registry.actions.jumpSub = (el) => { const key = { health: 'htab', money: 'mtab' }[el.dataset.view]; if (key) st.ui[key] = el.dataset.v; };
+registry.actions.jumpSub = (el) => {
+  const key = { health: 'htab', money: 'mtab' }[el.dataset.view]; if (key) st.ui[key] = el.dataset.v;
+  if (location.hash === '#/' + el.dataset.view) render();   // v5.9: a pill for a tab of the page you are already on
+};
 
 // ---------------------------------------------------------------- shared bits
 /** PC tag (company / college admin / prep) for PC tasks, subject for curriculum ones. */
 function tagSelect(cat, cur) {
   const opts = D.tagOptions(st.doc, cat);
   return opts.length ? `<select name="tag"><option value="">${cat === 'PC' ? 'No PC tag' : 'No subject'}</option>${opts.map(([v, l]) => `<option value="${h(v)}" ${cur === v ? 'selected' : ''}>${h(l)}</option>`).join('')}</select>` : '';
+}
+const STAGE_TONE = { CONTACT: 'pine', UPDATES: 'sky', DATES: 'amber', CONFIRMED: 'amber', PROCESS: 'rose', SELECTED: 'green', REJECTED: 'pine' };
+function tagPage(tag, title, blurb) {
+  const doc = st.doc, mine = doc.tasks.filter((t) => t.cat === 'PC' && t.tag === tag);
+  const open = mine.filter((t) => !t.done).sort((a, b) => (a.due || 9e15) - (b.due || 9e15));
+  const done = mine.filter((t) => t.done).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0)).slice(0, 10);
+  return `<header class="head"><h2>${h(title)}</h2></header>
+    <section class="card"><p class="muted small">${h(blurb)}</p>
+      <form id="tagTaskForm" class="row gap wrap"><input type="hidden" name="tag" value="${tag}">
+        <input name="title" placeholder="New ${h(title.toLowerCase())} task" required class="grow"><input type="date" name="date"><input type="time" name="time">
+        <button class="primary">Add</button></form></section>
+    <section class="card"><h3>Open <span class="muted">${open.length}</span></h3>${open.map(taskRow).join('') || '<p class="muted">Nothing open 🎉</p>'}</section>
+    ${done.length ? `<section class="card"><h3>Done <span class="muted">recent</span></h3>${done.map(taskRow).join('')}</section>` : ''}`;
 }
 const chip =(txt, cls = '') => `<span class="chip ${cls}">${h(txt)}</span>`;
 function taskRow(t) {
@@ -288,15 +311,10 @@ const VIEWS = {
     const cls = D.classesOn(doc, today);
     const dl = D.deadlines(doc);
     return `
-    <header class="head"><div><p class="muted">${D.fmtDate(Date.now())}</p><h2>${greet}, ${h(doc.userName || 'Mooonlight')}</h2></div></header>
-    <section class="card">
-      <form id="quickForm" class="row gap">
-        <input id="quick" name="q" placeholder="Add anything — a task, ₹120 auto, a link to save…" autocomplete="off" class="grow">
-        <select name="kind"><option value="auto">Auto</option><option value="task">Task</option><option value="note">Note</option><option value="expense">Expense</option><option value="bookmark">Bookmark</option></select>
-        <button class="primary">Add</button>
-      </form>
-      <p class="muted small">Auto: a link → Bookmarks, a number first (₹120 lunch) → Money, anything else → a task for today.</p>
-    </section>
+    ${tickerHtml(doc)}
+    <header class="head"><div><h2>${greet}, ${h(doc.userName || 'Mooonlight')}</h2><p class="muted small">${h(statLine(doc))}</p></div></header>
+    ${todayTop(doc)}
+    ${doc.focusRun ? focusTodayCard(doc) : ''}
     <div class="grid2">
       <section class="card"><h3>Due today & overdue <span class="muted">${due.length}</span></h3>
         ${due.length ? due.map(taskRow).join('') : '<p class="muted">Nothing due 🎉</p>'}</section>
@@ -315,9 +333,10 @@ const VIEWS = {
   tasks() {
     const doc = st.doc, f = st.ui.taskFilter || 'open', today = D.startOfDay(), end = D.addDays(today, 1);
     const open = doc.tasks.filter((t) => !t.done);
-    const groups = f === 'done' ? [['Done', doc.tasks.filter((t) => t.done).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0)).slice(0, 100)]]
-      : [['Overdue', open.filter(D.isOverdue)], ['Today', open.filter((t) => t.due && t.due >= today && t.due < end && !D.isOverdue(t))],
-        ['Upcoming', open.filter((t) => t.due && t.due >= end)], ['No date', open.filter((t) => !t.due)]];
+    // v6.0: the template's urgency boxes — 01 Overdue · 02 Today · 03 This week · 04 Later (same rule as the phone)
+    const b = L.buckets(open, today);
+    const groups = f === 'done' ? [['Done', doc.tasks.filter((t) => t.done).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0)).slice(0, 100), 'pine']]
+      : [['Overdue', b.overdue, 'red'], ['Today', b.today, 'amber'], ['This week', b.week, 'sky'], ['Later', b.later, 'pine']];
     return `
     <header class="head"><h2>Tasks</h2><div class="seg">${['open', 'done'].map((k) => `<button class="${f === k ? 'on' : ''}" data-a="taskFilter" data-v="${k}">${k === 'open' ? `Open ${open.length}` : 'Done'}</button>`).join('')}</div></header>
     <section class="card">
@@ -330,15 +349,23 @@ const VIEWS = {
         <button class="primary">Add</button>
       </form>
     </section>
-    ${groups.filter(([, l]) => l.length).map(([g, l]) => `<section class="card"><h3>${g} <span class="muted">${l.length}</span></h3>${l.sort((a, b) => (a.due || 0) - (b.due || 0)).map(taskRow).join('')}</section>`).join('') || '<section class="card"><p class="muted">All clear 🎉</p></section>'}`;
+    ${groups.filter(([, l]) => l.length).map(([g, l, tone], i) => L.nsec(tone, i + 1, g, l.map(taskRow).join(''), l.length)).join('') || '<section class="card"><p class="muted">All clear 🎉</p></section>'}`;
   },
+
+  // v5.9: College admin / My prep — the PC tasks tagged ADMIN or PREP, same tasks as the phone's Career pills
+  admin() { return tagPage('ADMIN', 'College admin', 'Placement committee to-dos: meetings, tracker sheets, room bookings.'); },
+  prep() { return tagPage('PREP', 'My prep', 'Your own placement prep: GDs, guesstimates, resume, mocks.'); },
 
   pc() {
     const doc = st.doc, chase = D.dueChases(doc), sel = st.ui.picked || new Set(), selecting = !!st.ui.selecting;
     const active = doc.companies.filter((c) => !D.stage(c.stage).closed);
     const monday = (() => { const d = new Date(D.startOfDay()); do d.setDate(d.getDate() + 1); while (d.getDay() !== 1); return d.getTime(); })();
     return `
-    <header class="head"><h2>PC work</h2><button class="primary" data-a="addCompany">+ Company</button></header>
+    <header class="head"><h2>Career · PC</h2><button class="primary" data-a="addCompany">+ Company</button></header>
+    ${(() => { // v6.0: the template's four tiles — Active · Chase · Process this week · Offers
+      const proc = L.processesThisWeek(doc.companies), won = doc.companies.filter((c) => c.stage === 'SELECTED');
+      return `<div class="ptiles four">${L.ltile('Active', String(active.length), 'companies')}${L.ltile('Chase', String(chase.length), 'today', chase.length ? ['!', 'red'] : null)}${L.ltile('Process', String(proc.length), 'this week')}${L.ltile('Offers', String(won.length), won[0] ? won[0].name : 'selected', won.length ? ['WIN', 'mint'] : null)}</div>`;
+    })()}
     <section class="card"><h3>Chase now <span class="muted">${chase.length}</span>
       ${chase.length ? `<span class="row gap">${selecting ? `<button data-a="pickAll">${sel.size === chase.length ? 'None' : 'All'}</button>` : ''}<button data-a="selecting">${selecting ? 'Cancel' : 'Select'}</button></span>` : ''}</h3>
       ${chase.map((c) => `<div class="item clickable" data-a="${selecting ? 'pick' : 'openCompany'}" data-id="${c.id}">
@@ -348,7 +375,7 @@ const VIEWS = {
         <button ${sel.size ? '' : 'disabled'} data-a="moveChases" data-v="${D.addDays(D.startOfDay(), 1)}">Tomorrow</button>
         <button ${sel.size ? '' : 'disabled'} data-a="moveChases" data-v="${monday}">Next week · Mon ${new Date(monday).getDate()}</button></div>` : ''}
     </section>
-    ${D.STAGES.map((s) => { const l = doc.companies.filter((c) => c.stage === s.k); return l.length ? `<section class="card"><h3>${h(s.label)} <span class="muted">${l.length}</span></h3>${l.sort((a, b) => (a.next || 9e15) - (b.next || 9e15)).map((c) => `<div class="item clickable" data-a="openCompany" data-id="${c.id}"><div class="grow"><div>${h(c.name)}</div><div class="muted small">${[c.next ? 'Next chase ' + D.dueLabel(c.next, c.chT) : null, c.pdate ? '🏢 Process ' + D.dueLabel(c.pdate, c.ptime) : null, c.last ? 'Last contact ' + D.ago(c.last) : null].filter(Boolean).map(h).join(' · ')}</div></div></div>`).join('')}</section>` : ''; }).join('')}
+    ${D.STAGES.filter((s) => doc.companies.some((c) => c.stage === s.k)).map((s, i) => { const l = doc.companies.filter((c) => c.stage === s.k); return l.length ? L.nsec(STAGE_TONE[s.k], i + 1, s.short, `${l.sort((a, b) => (a.next || 9e15) - (b.next || 9e15)).map((c) => `<div class="item clickable" data-a="openCompany" data-id="${c.id}"><div class="grow"><div>${h(c.name)}</div><div class="muted small">${[c.next ? 'Next chase ' + D.dueLabel(c.next, c.chT) : null, c.pdate ? '🏢 Process ' + D.dueLabel(c.pdate, c.ptime) : null, c.last ? 'Last contact ' + D.ago(c.last) : null].filter(Boolean).map(h).join(' · ')}</div></div></div>`).join('')}`, l.length) : ''; }).join('')}
     <p class="muted small">${active.length} active companies.</p>`;
   },
 
@@ -481,10 +508,17 @@ function openCompany(c) {
   const s = D.stage(c.stage), people = (c.pocs || []).map((p) => p.n).filter(Boolean);
   const log = [...(c.log || [])].reverse().slice(0, 40);
   $('#modal').innerHTML = `<div class="backdrop" data-a="closeModal"></div><div class="dialog wide-d" role="dialog" aria-modal="true">
-    <div class="row gap"><h3 class="grow">${h(c.name)}</h3><button class="icon" data-a="closeModal">✕</button></div>
-    <p class="muted small">${h(s.label)}${c.next ? ' · next chase ' + h(D.dueLabel(c.next, c.chT)) : ''}${c.attempts ? ` · ${c.attempts} unanswered` : ''}${(c.pocs || []).length ? ' · ' + (c.pocs || []).map((p) => h([p.n, p.r, p.p, p.e].filter(Boolean).join(' '))).join('; ') : ''}</p>
-    <form id="outcomeForm">
-      <h4>Log a call / update</h4>
+    ${L.companyHero(c)}
+    ${L.nsec('rose', 1, 'Stage', `${L.stageStrip(c.stage)}
+    <div class="row gap wrap" style="margin-top:8px">
+      <label>Stage<select id="stageSel">${D.STAGES.map((x) => `<option value="${x.k}" ${x.k === c.stage ? 'selected' : ''}>${h(x.label)}</option>`).join('')}</select></label>
+      <label>Process date<input type="date" id="pdate" value="${dateVal(c.pdate)}"></label><label>Time<input type="time" id="ptime" value="${timeVal(c.pdate, c.ptime)}"></label>
+      <button type="button" data-a="saveCompanyMeta" data-id="${c.id}">Save</button>
+    </div>`, s.short)}
+    ${L.nsec('sky', 2, 'People (POCs)', `${(c.pocs || []).map((p, i) => `<div class="item"><div class="grow"><b>${h(p.n || '(no name)')}</b>${p.r ? ` <span class="muted small">${h(p.r)}</span>` : ''}<div class="muted small">${[p.p ? `<a href="tel:${h(p.p.replace(/[^\d+]/g, ''))}">${h(p.p)}</a>` : '', p.e ? `<a href="mailto:${h(p.e)}">${h(p.e)}</a>` : '', p.x ? h(p.x) : ''].filter(Boolean).join(' · ')}</div></div>
+      <button type="button" class="icon" data-a="pocEdit" data-id="${c.id}" data-i="${i}">✎</button></div>`).join('') || '<p class="muted small">No contacts yet.</p>'}
+    ${(c.pocs || []).some((p) => p.p || p.e) ? `<button type="button" data-a="pocVcf" data-id="${c.id}">Save contact card (.vcf)</button>` : ''}`, (c.pocs || []).length, `<button type="button" class="link" data-a="pocEdit" data-id="${c.id}" data-i="-1">+ Add</button>`)}
+    ${L.nsec('sky', 3, 'Log a call / update', `<form id="outcomeForm">
       <div class="chips">${D.OUTCOMES.map((o, i) => `<label class="chipb"><input type="radio" name="kind" value="${o.k}" ${i === 0 ? 'checked' : ''}> ${o.label}</label>`).join('')}</div>
       <div class="row gap wrap">
         <input name="note" placeholder="Note (optional)" class="grow">
@@ -495,20 +529,11 @@ function openCompany(c) {
         <input type="date" name="ndate"><input type="time" name="ntime">
       </div>
       <div class="row gap"><button type="button" data-a="noReply" data-id="${c.id}">No reply (back off)</button><span class="grow"></span><button class="primary">Log it</button></div>
-    </form>
-    <div class="row gap wrap">
-      <label>Stage<select id="stageSel">${D.STAGES.map((x) => `<option value="${x.k}" ${x.k === c.stage ? 'selected' : ''}>${h(x.label)}</option>`).join('')}</select></label>
-      <label>Process date<input type="date" id="pdate" value="${dateVal(c.pdate)}"></label><label>Time<input type="time" id="ptime" value="${timeVal(c.pdate, c.ptime)}"></label>
-      <button type="button" data-a="saveCompanyMeta" data-id="${c.id}">Save</button>
-    </div>
-    <h4>Contacts <button type="button" class="link" data-a="pocEdit" data-id="${c.id}" data-i="-1">+ Add</button></h4>
-    ${(c.pocs || []).map((p, i) => `<div class="item"><div class="grow"><b>${h(p.n || '(no name)')}</b>${p.r ? ` <span class="muted small">${h(p.r)}</span>` : ''}<div class="muted small">${[p.p ? `<a href="tel:${h(p.p.replace(/[^\d+]/g, ''))}">${h(p.p)}</a>` : '', p.e ? `<a href="mailto:${h(p.e)}">${h(p.e)}</a>` : '', p.x ? h(p.x) : ''].filter(Boolean).join(' · ')}</div></div>
-      <button type="button" class="icon" data-a="pocEdit" data-id="${c.id}" data-i="${i}">✎</button></div>`).join('') || '<p class="muted small">No contacts yet.</p>'}
-    ${(c.pocs || []).some((p) => p.p || p.e) ? `<button type="button" data-a="pocVcf" data-id="${c.id}">Save contact card (.vcf)</button>` : ''}
-    <h4>Tasks for ${h(c.name)}</h4>
-    ${st.doc.tasks.filter((t) => t.tag === 'co:' + c.id && !t.done).map((t) => `<div class="item"><button type="button" class="check" data-a="toggleTask" data-id="${t.id}"></button><div class="grow">${h(t.title)}${t.due ? ` <span class="muted small">${h(D.dueLabel(t.due, t.hasTime))}</span>` : ''}</div></div>`).join('')}
-    <form id="coTask" class="row gap" data-co="${c.id}"><input name="title" placeholder="Add a task for ${h(c.name)}" class="grow" required><input type="date" name="date"><button>Add</button></form>
-    <h4>History</h4><div class="log">${log.map((e) => `<div><span class="muted small">${h(D.dueLabel(e.t, true))}</span> ${h(e.x)}${e.w ? ` <span class="muted small">· from ${h(e.w)}</span>` : ''}</div>`).join('')}</div>
+    </form>`, c.next ? 'next ' + D.dueLabel(c.next, c.chT) : '')}
+    ${(() => { const open = st.doc.tasks.filter((t) => t.tag === 'co:' + c.id && !t.done);
+      return L.nsec('amber', 4, `Tasks for ${c.name}`, `${open.map((t) => `<div class="item"><button type="button" class="check" data-a="toggleTask" data-id="${t.id}"></button><div class="grow">${h(t.title)}${t.due ? ` <span class="muted small">${h(D.dueLabel(t.due, t.hasTime))}</span>` : ''}</div></div>`).join('')}
+    <form id="coTask" class="row gap" data-co="${c.id}"><input name="title" placeholder="Add a task for ${h(c.name)}" class="grow" required><input type="date" name="date"><button>Add</button></form>`, open.length); })()}
+    ${L.nsec('pine', 5, 'Log', `<div class="log">${log.map((e) => `<div><span class="muted small">${h(D.dueLabel(e.t, true))}</span> ${h(e.x)}${e.w ? ` <span class="muted small">· from ${h(e.w)}</span>` : ''}</div>`).join('')}</div>`, (c.log || []).length)}
     <div class="row"><button type="button" class="ghost danger" data-a="deleteCompany" data-id="${c.id}">Delete company</button></div>
   </div>`;
   $('#outcomeForm').onsubmit = (e) => {
@@ -586,6 +611,11 @@ document.addEventListener('submit', (e) => {
   const fd = new FormData(f);
   const handlers = {
     quickForm() { quickAdd(String(fd.get('q')), String(fd.get('kind'))); },
+    tagTaskForm() {   // v5.9: a PC task tagged College admin / My prep
+      const w = whenFrom(fd.get('date'), fd.get('time')), tag = String(fd.get('tag'));
+      const t = D.addTask(doc, String(fd.get('title')), 'PC', w.due, w.hasTime); if (D.tagFits('PC', tag)) t.tag = tag;
+      changed();
+    },
     taskForm() {
       const w = whenFrom(fd.get('date'), fd.get('time')), cat = String(fd.get('cat')), rep = Number(fd.get('rep')) || null;
       const t = D.addTask(doc, String(fd.get('title')), cat, w.due ?? (rep ? D.at(D.startOfDay(), 9 * 60) : undefined), w.hasTime);
@@ -711,3 +741,6 @@ if (!window.crypto?.subtle || typeof CompressionStream === 'undefined') {
 } else if (new URLSearchParams(location.search).has('demo')) startDemo();
 else if (ls.get(CFG)) unlockView();
 else loginView();
+
+// v5.6: the + (bar or side) sends what you typed here, through the same quick-add as before
+window.addEventListener('sb-quick', (e) => quickAdd(e.detail.q, e.detail.kind));

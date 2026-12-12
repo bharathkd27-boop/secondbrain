@@ -1,8 +1,8 @@
 // Daily games — the same puzzles as the phone each day (same seeds, same java.util.Random), wins shared via sync.
-import { st, h, register, changed, render, toast, JRandom, shuffled, epochDay, floorMod } from './core.js?v=5.4.1';
-import * as D from './data.js?v=5.4.1';
-import { ANSWERS } from './content/words.js?v=5.4.1';
-import { BANK } from './content/crossword.js?v=5.4.1';
+import { st, h, register, changed, render, toast, JRandom, shuffled, epochDay, floorMod } from './core.js?v=6.1';
+import * as D from './data.js?v=6.1';
+import { ANSWERS } from './content/words.js?v=6.1';
+import { BANK } from './content/crossword.js?v=6.1';
 
 const GAMES = { WORD: ['Daily Word', '🔤'], CHESS: ['Chess Puzzle', '♞'], CROSSWORD: ['Mini Crossword', '✏️'], SUDOKU: ['Sudoku', '🔢'] };
 const today = () => D.startOfDay(), dayIso = () => D.isoDate(Date.now());

@@ -1,8 +1,9 @@
 // Health: water, food (healthometer), fasting, sleep, mood, habits, routines, Couch-to-5K — the phone's rules and data.
-import { st, h, register, changed, render, toast, modal, closeModal } from './core.js?v=5.4.1';
-import * as D from './data.js?v=5.4.1';
-import { FOODS, WORSE, BETTER } from './content/foods.js?v=5.4.1';
-import * as MP from './messparse.js?v=5.4.1';
+import { st, h, register, changed, render, toast, modal, closeModal } from './core.js?v=6.1';
+import * as D from './data.js?v=6.1';
+import { nstrip } from './layouts.js?v=6.1';
+import { FOODS, WORSE, BETTER } from './content/foods.js?v=6.1';
+import * as MP from './messparse.js?v=6.1';
 
 // ---------------- healthometer (Healthometer.kt) ----------------
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -102,7 +103,10 @@ function view() {
   const doc = st.doc; ensureHealth(doc);
   const tab = st.ui.htab || 'water';
   const head = `<header class="head"><h2>Health</h2></header><div class="seg wrap">${TABS.map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" data-a="hTab" data-v="${k}">${l}</button>`).join('')}</div>`;
-  return head + ({ water, food, fast, sleep, mood, habits, routines, run }[tab] || water)(doc);
+  // v6.1 (Step 6): the open page gets the template's numbered strip ("01 WATER")
+  const TONE = { water: 'sky', food: 'red', fast: 'amber', sleep: 'sky', mood: 'red', habits: 'amber', routines: 'green', run: 'amber' };
+  const label = (TABS.find(([k]) => k === tab) || TABS[0])[1].replace(/^\S+\s/, '');
+  return head + nstrip(TONE[tab] || 'sky', 1, label) + ({ water, food, fast, sleep, mood, habits, routines, run }[tab] || water)(doc);
 }
 
 function water(doc) {
