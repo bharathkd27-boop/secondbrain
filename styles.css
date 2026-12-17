@@ -110,6 +110,7 @@ button.icon { background: none; border: 0; padding: 4px 8px; color: var(--muted)
   .brand.small { margin-bottom: 10px; } .side-foot { margin-top: 10px; }
   .main { padding: 18px 16px 80px; } .bar { grid-template-columns: 100px 1fr 80px; }
   .item { flex-wrap: wrap; } .item > .grow { flex-basis: 60%; }
+  .item.tight { flex-wrap: nowrap; gap: 6px; } .item.tight > .grow { flex-basis: auto; min-width: 0; } .item.tight button.icon { padding: 4px 3px; }   /* v6.2: money rows keep amount + buttons on one line */
   form.row { flex-wrap: wrap; } form.row > .grow { flex-basis: 100%; }
 }
 
@@ -126,7 +127,41 @@ button.icon { background: none; border: 0; padding: 4px 8px; color: var(--muted)
 .weekbars div { display: grid; grid-template-rows: 1fr auto; height: 100%; text-align: center; font-size: 11px; color: var(--muted); }
 .weekbars i { align-self: end; background: rgba(140, 203, 245, .5); border-radius: 6px 6px 2px 2px; min-height: 2px; } .weekbars i.ok { background: #8CCBF5; }
 .dots { display: flex; gap: 4px; padding: 0 4px 10px 40px; } .dots i { width: 12px; height: 12px; border-radius: 4px; background: var(--high); } .dots i.on { background: var(--green); } .dots i.off { opacity: .3; }
-.c25k { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 6px; } .c25k button { border-radius: 10px; padding: 6px; font-size: 12px; } .c25k button.on { background: var(--green); color: var(--on-accent); }
+/* v6.2 habits: GitHub-style grid (weeks as columns, Monday on top) */
+.ghgrid { display: flex; gap: 3px; margin-top: 10px; overflow-x: auto; padding-bottom: 2px; }
+.ghgrid .gcol { display: grid; grid-template-rows: repeat(7, 1fr); gap: 3px; flex: 1 0 11px; max-width: 18px; }
+.ghgrid .gcol i { aspect-ratio: 1; border-radius: 3px; background: var(--high); display: block; }
+.ghgrid .gcol.dows { flex: 0 0 14px; } .ghgrid .gcol.dows b { font-size: 9px; color: var(--muted); font-weight: 500; line-height: 1; display: flex; align-items: center; aspect-ratio: auto; }
+.ghgrid i.off, .ghgrid i.none { background: transparent !important; } .ghgrid i.off { outline: 1px dashed var(--line); outline-offset: -1px; }
+.ghgrid i.l1 { background: rgba(63,185,80,.28); } .ghgrid i.l2 { background: rgba(63,185,80,.48); } .ghgrid i.l3 { background: rgba(63,185,80,.7); } .ghgrid i.l4 { background: #3FB950; }
+.ghgrid i.today { box-shadow: 0 0 0 1.5px var(--text); }
+.glegend { display: flex; gap: 3px; align-items: center; justify-content: flex-end; font-size: 11px; color: var(--muted); margin-top: 6px; }
+.glegend i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; background: var(--high); }
+.glegend i.l1 { background: rgba(63,185,80,.28); } .glegend i.l2 { background: rgba(63,185,80,.48); } .glegend i.l3 { background: rgba(63,185,80,.7); } .glegend i.l4 { background: #3FB950; }
+.habit.done { border-color: rgba(251,180,135,.6); } .habit .right { text-align: right; } .habit .streak { color: #FBB487; font-size: 18px; }
+button.round { width: 40px; height: 40px; padding: 0; border-radius: 50%; font-size: 18px; flex: none; } button.wide { width: 100%; }
+/* v6.2 monthly budgets */
+.budget { padding: 8px 0; cursor: pointer; } .budget + .budget { border-top: 1px solid var(--line); } .budget .bar1 { margin: 6px 0 4px; }
+.budget.near .bar1 i { background: #F5B942; } .budget.over .bar1 i { background: var(--red); } .budget.over .muted { color: var(--red); }
+/* v6.2 pastel mood calendar: soft colours on paper (same in light and dark, so the pastels stay pastel) */
+.pastel { --p-paper: #FFF8F1; --p-ink: #3A3346; --p-soft: #8A8296; --p-empty: #F1EAF0; color: var(--p-ink); }
+.pastel .mc-head { display: flex; gap: 12px; align-items: center; border-radius: var(--r); padding: 18px; margin-bottom: 14px; background: linear-gradient(120deg, #FFD9E4, #E3D9FF 55%, #D3F1E8); }
+.pastel .mc-head .over { font-size: 11px; letter-spacing: .12em; color: var(--p-soft); font-weight: 700; } .pastel .mc-today { font-size: 18px; font-weight: 700; margin-top: 4px; }
+.pastel .mc-btn { background: #fff; color: var(--p-ink); border: 0; font-weight: 600; flex: none; }
+.pastel .mc-card { background: var(--p-paper); border-radius: var(--r); padding: 16px; margin-bottom: 14px; } .pastel h3 { color: var(--p-ink); }
+.pastel .mc-nav { background: #fff; color: var(--p-ink); border: 0; width: 36px; height: 36px; padding: 0; font-size: 20px; } .pastel .mc-nav:disabled { opacity: .35; }
+.mc-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-top: 10px; }
+.mc-dow { text-align: center; font-size: 11px; color: var(--p-soft); font-weight: 600; }
+.mc-cell { aspect-ratio: 1; border-radius: 12px; border: 0; padding: 4px; background: var(--p-empty); color: var(--p-ink); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; min-width: 0; }
+.mc-cell .d { font-size: 11px; opacity: .75; line-height: 1; } .mc-cell .e { font-size: 20px; line-height: 1.15; min-height: 1.15em; }
+.mc-cell.today { box-shadow: 0 0 0 2px var(--p-ink); } .mc-cell.future { opacity: .4; cursor: default; } .mc-cell.blank { background: transparent; }
+.mc-sum { color: var(--p-soft); font-size: 13px; margin: 12px 0 6px; } .mc-dist { display: flex; height: 12px; border-radius: 6px; overflow: hidden; } .mc-dist i { display: block; }
+.pixels { display: grid; gap: 3px; margin-top: 8px; overflow-x: auto; } .px-row { display: grid; grid-template-columns: 14px repeat(31, minmax(7px, 1fr)); gap: 2px; align-items: center; }
+.px-row span { font-size: 10px; color: var(--p-soft); } .px-row i { aspect-ratio: 1; border-radius: 2px; background: var(--p-empty); display: block; } .px-row i.none { background: transparent; }
+.mc-legend { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 12px; font-size: 12px; color: var(--p-ink); } .mc-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; }
+.mood-pick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.mood-pick label { display: flex !important; flex-direction: column; align-items: center; gap: 2px !important; border-radius: 14px; padding: 10px 4px; color: #3A3346 !important; cursor: pointer; border: 2px solid transparent; }
+.mood-pick label:has(input:checked) { border-color: #3A3346; } .mood-pick input { position: absolute; opacity: 0; pointer-events: none; } .mood-pick .e { font-size: 24px; }
 .thumb { width: 40px; height: 40px; border-radius: 10px; object-fit: cover; flex: none; }
 .grid-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
 .month { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-top: 10px; text-align: center; } .month > span { font-size: 11px; color: var(--muted); }

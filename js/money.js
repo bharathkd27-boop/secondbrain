@@ -1,7 +1,7 @@
 // Money: spending, accounts (SBI / HDFC / Cash) with balances, money in / transfers, splits and who owes you.
-import { st, h, register, changed, render, toast, modal, closeModal } from './core.js?v=6.1';
-import * as D from './data.js?v=6.1';
-import { moneyTop } from './layouts.js?v=6.1';
+import { st, h, register, changed, render, toast, modal, closeModal } from './core.js?v=6.2';
+import * as D from './data.js?v=6.2';
+import { moneyTop } from './layouts.js?v=6.2';
 
 const ACCTS = D.ACCOUNTS;
 const CAT_EMOJI = { Food: '🍔', Travel: '🚕', Shopping: '🛍️', Academics: '📚', 'Health & Fitness': '💪', 'Bills & Recharge': '📱', Fun: '🎉', Other: '🏷️' };
@@ -37,7 +37,7 @@ function view() {
     <section class="card"><div class="big">${D.rupees(total)} <span class="muted small">across accounts</span></div>
       ${Object.entries(ACCTS).map(([k, l]) => `<div class="item"><div class="grow"><b>${l}</b></div><b>${D.rupees(balance(doc, k))}</b><button data-a="mSet" data-v="${k}">Set balance</button></div>`).join('')}
       <div class="row gap end"><button data-a="mIn">+ Money in</button><button data-a="mTransfer">⇄ Transfer</button></div></section>
-    <section class="card"><h3>History</h3>${[...doc.moves].sort((a, b) => b.t - a.t).slice(0, 40).map((m) => `<div class="item"><div class="grow"><div>${h(m.n || m.type)}</div><div class="muted small">${h({ INCOME: 'Added', TRANSFER: 'Transfer', ADJUST: 'Balance set' }[m.type] || m.type)} · ${m.from ? ACCTS[m.from] + ' → ' : ''}${m.to ? ACCTS[m.to] : ''} · ${h(D.dueLabel(m.t, true))}</div></div><b>${D.rupees(m.a)}</b><button class="icon" data-a="mMoveDel" data-id="${m.id}">🗑</button></div>`).join('') || '<p class="muted">Nothing yet.</p>'}</section>`;
+    <section class="card"><h3>History</h3>${[...doc.moves].sort((a, b) => b.t - a.t).slice(0, 40).map((m) => `<div class="item tight"><div class="grow"><div>${h(m.n || m.type)}</div><div class="muted small">${h({ INCOME: 'Added', TRANSFER: 'Transfer', ADJUST: 'Balance set' }[m.type] || m.type)} · ${m.from ? ACCTS[m.from] + ' → ' : ''}${m.to ? ACCTS[m.to] : ''} · ${h(D.dueLabel(m.t, true))}</div></div><b>${D.rupees(m.a)}</b><button class="icon" data-a="mMoveTime" data-id="${m.id}" title="Change date and time">🕒</button><button class="icon" data-a="mMoveDel" data-id="${m.id}">🗑</button></div>`).join('') || '<p class="muted">Nothing yet.</p>'}</section>`;
   }
   if (tab === 'cards') return `<header class="head"><h2>Money</h2>${tabs}</header>` + cardsView(doc);
   if (tab === 'owed') {
@@ -67,7 +67,9 @@ function view() {
     <p class="muted small">Split: the amount is shared equally between you and the people named; their parts show under Owed.</p>
     <div class="row gap"><span class="grow muted small">${checked ? '✓ Today’s spending marked as all logged' : 'Logged everything for today?'}</span>${checked ? '' : '<button data-a="mChecked">✓ All logged</button>'}<button class="link" data-a="mCat">+ Category</button></div></section>
   <section class="card"><h3>This month by category</h3>${Object.entries(byCat).sort((a, b) => b[1] - a[1]).map(([c, v]) => `<div class="bar"><span>${catEmoji(doc, c)} ${h(c)}</span><div><i style="width:${(v / top) * 100}%"></i></div><b>${D.rupees(v)}</b></div>`).join('') || '<p class="muted">Nothing spent this month.</p>'}</section>
-  <section class="card"><h3>Recent</h3>${[...doc.expenses].sort((a, b) => b.time - a.time).slice(0, 60).map((e) => `<div class="item"><span class="emoji">${catEmoji(doc, e.cat)}</span><div class="grow"><div>${h(e.what || e.cat)}${e.place ? ` <span class="muted small">· ${h(e.place)}</span>` : ''}</div><div class="muted small">${h([e.cat, e.card != null ? '💳 ' + (cardOf(doc, e.card)?.n || 'Card') : (ACCTS[e.src] || e.src), D.dueLabel(e.time, true)].join(' · '))}${(e.splits || []).length ? ` · split, your share ${D.rupees(D.myShare(e))}` : ''}</div></div><b>${D.rupees(e.amount)}</b><button class="icon" data-a="mExpDel" data-id="${e.id}">🗑</button></div>`).join('')}</section>`;
+  ${budgetsCard(doc)}
+  ${recurringCard(doc)}
+  <section class="card"><h3>Recent</h3>${[...doc.expenses].sort((a, b) => b.time - a.time).slice(0, 60).map((e) => `<div class="item tight"><span class="emoji">${catEmoji(doc, e.cat)}</span><div class="grow"><div>${h(e.what || e.cat)}${e.place ? ` <span class="muted small">· ${h(e.place)}</span>` : ''}</div><div class="muted small">${h([e.cat, e.card != null ? '💳 ' + (cardOf(doc, e.card)?.n || 'Card') : (ACCTS[e.src] || e.src), D.dueLabel(e.time, true)].join(' · '))}${(e.splits || []).length ? ` · split, your share ${D.rupees(D.myShare(e))}` : ''}</div></div><b>${D.rupees(e.amount)}</b><button class="icon" data-a="mExpTime" data-id="${e.id}" title="Change date and time">🕒</button><button class="icon" data-a="mExpDel" data-id="${e.id}">🗑</button></div>`).join('')}</section>`;
 }
 
 // ---------- v5.2 credit cards (same data as the phone: doc.cards, expense.card) ----------
@@ -119,7 +121,7 @@ function cardsView(doc) {
       ${[c.sd ? `Statement on the ${nth(c.sd)}` : '', c.dd ? `due on the ${nth(c.dd)}` : '', c.note || ''].filter(Boolean).length ? `<p class="muted small">${h([c.sd ? `Statement on the ${nth(c.sd)}` : '', c.dd ? `due on the ${nth(c.dd)}` : '', c.note || ''].filter(Boolean).join(' · '))}</p>` : ''}
       ${(c.emis || []).map((e) => { const done = e.of > 0 && e.p >= e.of; return `<div class="item"><div class="grow"><div><b>${h(e.n)}</b></div><div class="muted small">${D.rupees(e.m)}/month · ${e.p} ${e.of > 0 ? `of ${e.of} paid · ${D.rupees(e.m * Math.max(0, e.of - e.p))} left` : 'paid'}</div>${e.of > 0 ? `<div class="bar1"><i style="width:${Math.min(100, e.p / e.of * 100)}%"></i></div>` : ''}</div>
         ${done ? '<b class="ok">🎉 Done</b>' : `<button data-a="cEmiPaid" data-id="${c.id}" data-e="${e.id}">+1 paid</button>`}<button class="icon" data-a="cEmi" data-id="${c.id}" data-e="${e.id}" title="Edit">✎</button></div>`; }).join('')}
-      ${acts.length ? `<h4>Recent</h4>${acts.map((a) => `<div class="item"><div class="grow"><div>${h(a.l)}</div><div class="muted small">${h(D.dueLabel(a.t, true))}</div></div><b class="${a.a < 0 ? 'ok' : ''}">${a.a < 0 ? '−' : '+'}${D.rupees(Math.abs(a.a))}</b>${a.id ? `<button class="icon" data-a="cEntryDel" data-id="${c.id}" data-e="${a.id}">✕</button>` : ''}</div>`).join('')}` : ''}
+      ${acts.length ? `<h4>Recent</h4>${acts.map((a) => `<div class="item tight"><div class="grow"><div>${h(a.l)}</div><div class="muted small">${h(D.dueLabel(a.t, true))}</div></div><b class="${a.a < 0 ? 'ok' : ''}">${a.a < 0 ? '−' : '+'}${D.rupees(Math.abs(a.a))}</b>${a.id ? `<button class="icon" data-a="cEntryTime" data-id="${c.id}" data-e="${a.id}" title="Change date and time">🕒</button><button class="icon" data-a="cEntryDel" data-id="${c.id}" data-e="${a.id}">✕</button>` : ''}</div>`).join('')}` : ''}
     </section>`;
   }).join('');
   return hero + (doc.cards.length ? `<div class="grid2">${list}</div>` : `<section class="card center"><div style="font-size:40px">💳</div><h3 class="center">No cards yet</h3><p class="muted">Add a card with whatever details you like. Then pick it as “paid from” when you add an expense.</p></section>`)
@@ -157,6 +159,143 @@ function payDialog(c) {
   });
 }
 
+// ---------- v6.2 recurring payments (same data and ids as the phone's Recurring) ----------
+const ymOf = (t) => D.isoDate(t).slice(0, 7);
+function dateIn(r, y, m) { const day = Number(r.s.slice(8, 10)); return new Date(y, m, Math.min(day, new Date(y, m + 1, 0).getDate())).getTime(); }
+/** Every payment day (start-of-day ms) from the first payment up to `to`, oldest first. */
+export function recDates(r, to) {
+  const start = D.parseIso(r.s), until = r.u ? D.parseIso(r.u) : null, out = [];
+  const last = new Date(until != null && until < to ? until : to);
+  let y = Number(r.s.slice(0, 4)), m = Number(r.s.slice(5, 7)) - 1;
+  while ((y < last.getFullYear() || (y === last.getFullYear() && m <= last.getMonth())) && out.length < 1200) {
+    const d = dateIn(r, y, m);
+    if (d >= start && d <= to && (until == null || d <= until)) out.push(d);
+    if (++m > 11) { m = 0; y++; }
+  }
+  return out;
+}
+/** The spending entry for a payment always gets the same id (id×1000 + months since the start), so two devices never add it twice. */
+export function recExpenseId(r, d) {
+  const s = new Date(D.parseIso(r.s)), x = new Date(d);
+  return r.id * 1000 + Math.max(0, Math.min(999, (x.getFullYear() - s.getFullYear()) * 12 + x.getMonth() - s.getMonth()));
+}
+/** Next payment on or after `from`, or null once it has ended. */
+export function recNext(r, from = D.startOfDay()) {
+  const start = D.parseIso(r.s), until = r.u ? D.parseIso(r.u) : null, f = new Date(Math.max(from, start));
+  for (let k = 0; k < 2; k++) {
+    const d = dateIn(r, f.getFullYear(), f.getMonth() + k);
+    if (d >= from && d >= start) return until == null || d <= until ? d : null;
+  }
+  return null;
+}
+const recEnded = (r, today = D.startOfDay()) => r.u != null && today > D.parseIso(r.u);
+/** Adds every payment that has come due to spending (9 AM on the day), once per month. Returns what was added. */
+export function runRecurring(doc, today = D.startOfDay()) {
+  const added = [];
+  for (const r of doc.recurring || []) {
+    const lg = r.lg || [], due = recDates(r, today).filter((d) => !lg.includes(ymOf(d)));
+    if (!due.length) continue;
+    for (const d of due) {
+      const id = recExpenseId(r, d);
+      if (doc.expenses.some((e) => e.id === id)) continue;
+      const e = { id, amount: r.a, what: '🔁 ' + r.w, cat: r.c || 'Bills & Recharge', time: D.at(d, 9 * 60), src: r.src || 'SBI', place: '', splits: [] };
+      if (r.card != null && (doc.cards || []).some((c) => c.id === r.card)) e.card = r.card;
+      doc.expenses.push(e); added.push(e);
+    }
+    r.lg = [...new Set([...lg, ...due.map(ymOf)])].sort().slice(-240);
+  }
+  for (const [c, t] of new Map(added.map((e) => [e.cat + '|' + ymOf(e.time), [e.cat, e.time]])).values()) budgetCheck(doc, c, t);
+  return added;
+}
+const recPaidBy = (doc, r) => (r.card != null && cardOf(doc, r.card) ? '💳 ' + cardOf(doc, r.card).n : ACCTS[r.src] || r.src || 'SBI');
+
+// ---------- v6.2 monthly budgets (doc.budgets: category or "All spending" → ₹ a month) ----------
+export const TOTAL_BUDGET = 'All spending';
+export const budgetLevel = (spent, limit) => (limit <= 0 ? null : spent >= limit - 0.005 ? 100 : spent >= limit * 0.8 ? 80 : null);
+export function spentIn(doc, cat, ym = ymOf(Date.now())) {
+  return doc.expenses.filter((e) => ymOf(e.time) === ym && (cat === TOTAL_BUDGET || e.cat === cat)).reduce((s, e) => s + D.myShare(e), 0);
+}
+/** Warnings at 80% and 100% for this month, once each (kept in doc.budgetAlerts, shared with the phone). Returns the messages. */
+export function budgetCheck(doc, cat, time) {
+  const ym = ymOf(time), out = [];
+  if (ym !== ymOf(Date.now())) return out;
+  doc.budgetAlerts ||= [];
+  for (const key of [cat, TOTAL_BUDGET]) {
+    const limit = (doc.budgets || {})[key]; if (!(limit > 0)) continue;
+    const spent = spentIn(doc, key, ym), level = budgetLevel(spent, limit); if (!level) continue;
+    const tag = `${ym}|${key}|${level}`; if (doc.budgetAlerts.includes(tag)) continue;
+    doc.budgetAlerts.push(tag); if (doc.budgetAlerts.length > 200) doc.budgetAlerts.splice(0, doc.budgetAlerts.length - 200);
+    out.push(level === 100 ? `⚠️ ${key} budget used up (${D.rupees(spent)} of ${D.rupees(limit)})` : `🟡 80% of your ${key} budget used`);
+  }
+  return out;
+}
+function budgetsCard(doc) {
+  const b = doc.budgets || {}, keys = Object.keys(b).filter((k) => b[k] > 0).sort((x, y) => (x === TOTAL_BUDGET ? -1 : y === TOTAL_BUDGET ? 1 : x.localeCompare(y)));
+  const now = new Date(), daysLeft = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate() + 1;
+  return `<section class="card"><h3>Monthly budgets <button class="link" data-a="mBudget">+ Budget</button></h3>
+    ${keys.map((k) => { const s = spentIn(doc, k), l = b[k], p = s / l, tone = p >= 1 ? 'over' : p >= 0.8 ? 'near' : '';
+      return `<div class="budget ${tone}" data-a="mBudget" data-v="${h(k)}"><div class="row"><span class="grow">${k === TOTAL_BUDGET ? '💰' : catEmoji(doc, k)} ${h(k)}</span><b>${D.rupees(s)}</b><span class="muted small">&nbsp;/ ${D.rupees(l)}</span></div>
+        <div class="bar1"><i style="width:${Math.min(100, p * 100)}%"></i></div>
+        <div class="muted small">${p >= 1 ? `Over by ${D.rupees(s - l)}` : `${D.rupees(l - s)} left · about ${D.rupees(Math.floor((l - s) / daysLeft))} a day for ${daysLeft} day${daysLeft === 1 ? '' : 's'}`}</div></div>`; }).join('')
+      || '<p class="muted">Set a monthly limit for all spending or for a category. You get a warning at 80% and at 100%.</p>'}</section>`;
+}
+function recurringCard(doc) {
+  const list = [...(doc.recurring || [])].sort((a, b) => (recNext(a) ?? Infinity) - (recNext(b) ?? Infinity));
+  const perMonth = list.filter((r) => !recEnded(r)).reduce((s, r) => s + r.a, 0);
+  return `<section class="card"><h3>Recurring payments${perMonth ? ` <span class="muted small">${D.rupees(perMonth)}/mo</span>` : ''} <button class="link" data-a="mRec">+ Add</button></h3>
+    ${list.map((r) => { const nx = recNext(r), left = r.u ? recDates(r, D.parseIso(r.u)).filter((d) => d >= D.startOfDay()).length : null;
+      return `<div class="item clickable" data-a="mRec" data-id="${r.id}"><span class="emoji">🔁</span><div class="grow"><div>${h(r.w)}</div>
+        <div class="muted small">${h([`${nth(Number(r.s.slice(8, 10)))} of each month`, recPaidBy(doc, r), r.c].join(' · '))}</div>
+        <div class="muted small">${nx ? `Next ${D.fmtDate(nx)}${left != null ? ` · ${left} left` : ''}` : 'Ended'}</div></div><b>${D.rupees(r.a)}</b></div>`; }).join('')
+      || '<p class="muted">Subscriptions, rent, insurance… they’re added to spending by themselves on their day each month.</p>'}</section>`;
+}
+function budgetDialog(key) {
+  const doc = st.doc, b = doc.budgets || {};
+  modal(key ? `${key} budget` : 'Monthly budget', `<label>For<select name="k">${[TOTAL_BUDGET, ...cats(doc)].map((c) => `<option ${c === (key || TOTAL_BUDGET) ? 'selected' : ''}>${h(c)}</option>`).join('')}</select></label>
+    <label>Limit a month (₹)<input name="a" type="number" step="1" min="0" value="${key && b[key] ? b[key] : ''}" placeholder="Leave empty to remove"></label>
+    <p class="muted small">Counts your share of each expense in the calendar month.</p>`, (f) => {
+    const k = String(f.get('k')), a = Number(f.get('a'));
+    doc.budgets ||= {};
+    if (key && key !== k) delete doc.budgets[key];
+    if (a > 0) doc.budgets[k] = a; else delete doc.budgets[k];
+  }, key ? `<button type="button" class="danger" data-a="mBudgetDel" data-v="${h(key)}">Remove budget</button>` : '');
+}
+function recurringDialog(r) {
+  const doc = st.doc, src = r ? (r.card != null ? 'card:' + r.card : r.src) : doc.lastSource || 'SBI';
+  const ends = r?.u ? 'date' : 'never';
+  modal(r ? 'Recurring payment' : 'New recurring payment', `<label>What<input name="w" required value="${h(r?.w || '')}" placeholder="e.g. Netflix, rent, insurance"></label>
+    <div class="row gap"><label class="grow">Amount (₹)<input name="a" type="number" step="0.01" min="0" required value="${r ? r.a : ''}"></label>
+      <label class="grow">Category<select name="c">${cats(doc).map((c) => `<option ${c === (r?.c || 'Bills & Recharge') ? 'selected' : ''}>${h(c)}</option>`).join('')}</select></label></div>
+    <label>Paid from<select name="src">${Object.entries(ACCTS).map(([k, l]) => `<option value="${k}" ${src === k ? 'selected' : ''}>${l}</option>`).join('')}${(doc.cards || []).map((c) => `<option value="card:${c.id}" ${src === 'card:' + c.id ? 'selected' : ''}>💳 ${h(c.n)}</option>`).join('')}</select></label>
+    <label>First payment<input name="s" type="date" required value="${r?.s || D.isoDate(Date.now())}"></label>
+    <p class="muted small">It repeats on that day every month (the last day in shorter months).</p>
+    <label>Ends<select name="end"><option value="never" ${ends === 'never' ? 'selected' : ''}>When I stop it</option><option value="n">After a number of payments</option><option value="date" ${ends === 'date' ? 'selected' : ''}>On a date</option></select></label>
+    <div class="row gap"><label class="grow">Payments<input name="n" type="number" min="1" max="600" value="${r?.u ? recDates(r, D.parseIso(r.u)).length : 12}"></label>
+      <label class="grow">Last date<input name="u" type="date" value="${r?.u || ''}"></label></div>
+    <p class="muted small">Payments already due (back to the first one) are added to spending when you save.</p>`, (f) => {
+    const a = Number(f.get('a')), s = String(f.get('s')); if (!(a > 0) || !s) return false;
+    const x = r || { id: D.newId(doc), lg: [] };
+    Object.assign(x, { w: String(f.get('w')).trim() || 'Subscription', a, c: String(f.get('c')), s });
+    const sv = String(f.get('src'));
+    if (sv.startsWith('card:')) { x.card = Number(sv.slice(5)); x.src = doc.lastSource || 'SBI'; } else { x.src = sv; delete x.card; }
+    const end = String(f.get('end'));
+    if (end === 'n') { const n = Math.max(1, Math.round(Number(f.get('n')) || 1)), st0 = new Date(D.parseIso(s)); x.u = D.isoDate(dateIn(x, st0.getFullYear(), st0.getMonth() + n - 1)); }
+    else if (end === 'date' && f.get('u')) { if (String(f.get('u')) < s) return false; x.u = String(f.get('u')); }
+    else delete x.u;
+    doc.recurring ||= []; if (!r) doc.recurring.push(x);
+    const added = runRecurring(doc);
+    toast(`🔁 ${x.w} saved${added.length ? ` · ${added.length} payment${added.length > 1 ? 's' : ''} added to spending` : ''}`);
+  }, r ? `<button type="button" class="danger" data-a="mRecDel" data-id="${r.id}">Delete</button>${r.u && recEnded(r) ? '' : `<button type="button" data-a="mRecStop" data-id="${r.id}">Stop it now</button>`}` : '');
+}
+
+// ---------- v6.2 change when something happened ----------
+const dtl = (t) => { const d = new Date(t), p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
+function timeDialog(title, t, onSet) {
+  modal(title, `<label>Date and time<input name="t" type="datetime-local" required value="${dtl(t)}"></label>`, (f) => {
+    const v = new Date(String(f.get('t'))).getTime(); if (!isFinite(v)) return false; onSet(v);
+  });
+}
+
 function moveDialog(type, acct) {
   const doc = st.doc;
   const sel = (n, v) => `<select name="${n}">${Object.entries(ACCTS).map(([k, l]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
@@ -187,11 +326,42 @@ register({
       if (card != null) e.card = card;
       doc.expenses.push(e); if (card == null) doc.lastSource = src;
       if (e.place) { doc.places ||= {}; doc.places[cat] = [...new Set([...(doc.places[cat] || []), e.place])]; }
-      toast(`💸 ${D.rupees(amount)} · ${cat}${names.length ? ` · ${names.length} owe you ${D.rupees(share)} each` : ''}`); changed();
+      const warn = budgetCheck(doc, cat, time);   // v6.2
+      toast(`💸 ${D.rupees(amount)} · ${cat}${names.length ? ` · ${names.length} owe you ${D.rupees(share)} each` : ''}${warn.length ? ' · ' + warn.join(' · ') : ''}`); changed();
     },
   },
+  // v6.2: payments that came due while the page was closed are added before it's drawn
+  prep: [(doc) => (doc.recurring || []).length > 0 && runRecurring(doc).length > 0],
   actions: {
     mTab(el) { st.ui.mtab = el.dataset.v; render(); },
+    // v6.2 budgets, recurring payments, editable times
+    mBudget(el) { budgetDialog(el.dataset.v || null); },
+    mBudgetDel(el) { const doc = st.doc, k = el.dataset.v, a = (doc.budgets || {})[k]; delete doc.budgets[k]; closeModal(); toast(`${k} budget removed`, () => { doc.budgets[k] = a; }); changed(); },
+    mRec(el) { recurringDialog(el.dataset.id ? (st.doc.recurring || []).find((x) => x.id === Number(el.dataset.id)) : null); },
+    mRecDel(el) {
+      const doc = st.doc, r = (doc.recurring || []).find((x) => x.id === Number(el.dataset.id)); if (!r) return;
+      doc.recurring = doc.recurring.filter((x) => x !== r); closeModal();
+      toast(`${r.w} deleted · payments already added stay in spending`, () => doc.recurring.push(r)); changed();
+    },
+    mRecStop(el) {
+      const doc = st.doc, r = (doc.recurring || []).find((x) => x.id === Number(el.dataset.id)); if (!r) return;
+      const today = D.startOfDay(), before = r.u;
+      const last = (r.lg || []).includes(ymOf(today)) && recDates(r, today).includes(today) ? today : D.addDays(today, -1);
+      r.u = D.isoDate(last < D.parseIso(r.s) ? D.addDays(D.parseIso(r.s), -1) : last);
+      closeModal(); toast(`${r.w} stopped`, () => { if (before) r.u = before; else delete r.u; }); changed();
+    },
+    mExpTime(el) {
+      const e = st.doc.expenses.find((x) => x.id === Number(el.dataset.id)); if (!e) return;
+      timeDialog(`When: ${e.what || e.cat}`, e.time, (t) => { e.time = t; });
+    },
+    mMoveTime(el) {
+      const doc = st.doc, m = doc.moves.find((x) => x.id === Number(el.dataset.id)); if (!m) return;
+      timeDialog(`When: ${m.n || m.type}`, m.t, (t) => { m.t = t; for (const c of doc.cards || []) for (const e of c.entries || []) if (e.mv === m.id) e.t = t; });
+    },
+    cEntryTime(el) {
+      const doc = st.doc, c = cardOf(doc, Number(el.dataset.id)), e = c && (c.entries || []).find((x) => x.id === Number(el.dataset.e)); if (!e) return;
+      timeDialog('When was this?', e.t, (t) => { e.t = t; const m = e.mv != null ? doc.moves.find((x) => x.id === e.mv) : null; if (m) m.t = t; });
+    },
     // v5.2 cards
     cEdit(el) { cardDialog(el.dataset.id ? cardOf(st.doc, Number(el.dataset.id)) : null); },
     cDel(el) {

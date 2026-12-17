@@ -39,10 +39,11 @@ export function sheet(title, body, wide = false) {
 export function closeModal() { const m = $('#modal'); if (m) m.innerHTML = ''; }
 
 /** Screens register here: nav entries, views (name → html), click actions, form handlers. */
-export const registry = { nav: [], views: {}, actions: {}, forms: {}, after: {} };
-export function register({ nav = [], views = {}, actions = {}, forms = {}, after = {} }) {
+export const registry = { nav: [], views: {}, actions: {}, forms: {}, after: {}, prep: [] };
+/** prep: functions run on the data before every redraw (v6.2: recurring payments, routines → habits); return true when they changed it. */
+export function register({ nav = [], views = {}, actions = {}, forms = {}, after = {}, prep = [] }) {
   registry.nav.push(...nav); Object.assign(registry.views, views); Object.assign(registry.actions, actions);
-  Object.assign(registry.forms, forms); Object.assign(registry.after, after);
+  Object.assign(registry.forms, forms); Object.assign(registry.after, after); registry.prep.push(...prep);
 }
 
 // ---------- java.util.Random, so daily puzzles / quizzes are the same as on the phone ----------

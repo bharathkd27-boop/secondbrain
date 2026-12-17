@@ -1,5 +1,5 @@
 // Sample data for "Try it with sample data" — never synced anywhere.
-import { at, addDays, startOfDay, chaseAt, isoDate } from './data.js?v=6.1';
+import { at, addDays, startOfDay, chaseAt, isoDate } from './data.js?v=6.2';
 
 export function sampleDoc() {
   const t = startOfDay(), n = Date.now();
@@ -26,6 +26,17 @@ export function sampleDoc() {
       { id: nid(), amount: 1899, what: 'Myntra jacket', cat: 'Shopping', time: at(addDays(t, -1), 20 * 60), src: 'SBI', place: '', splits: [], card: 9001 },
       { id: nid(), amount: 450, what: 'Swiggy', cat: 'Food', time: at(t, 12 * 60), src: 'SBI', place: '', splits: [], card: 9001 },
     ],
+    // v6.2 sample budgets, a recurring payment and the three kinds of habit (made-up)
+    budgets: { 'All spending': 12000, Food: 3000, Shopping: 2500 },
+    recurring: [{ id: 9700, w: 'Spotify', a: 119, c: 'Fun', s: d(-40), src: 'SBI', lg: [] }],
+    habits: [
+      { id: 9800, n: 'Read 20 min', e: '📖', d: [], s: d(-60) },
+      { id: 9801, n: 'Drink 8 glasses of water', e: '💧', d: [], s: d(-60), x: 8 },
+      { id: 9802, n: 'Skincare', e: '🧴', d: [], s: d(-60), x: 3, st: ['Face wash', 'Moisturizer', 'Sunscreen'] },
+    ],
+    habitChecks: Array.from({ length: 60 }, (_, i) => i + 1).flatMap((k) => [k % 5 ? `${d(-k)}|9800` : null, k % 3 ? `${d(-k)}|9801` : null, k % 4 ? `${d(-k)}|9802` : null]).filter(Boolean),
+    habitCounts: { [`${d(0)}|9801`]: 3 },
+    moods: Array.from({ length: 40 }, (_, i) => ({ id: 9900 + i, t: at(addDays(t, -i - 1), 21 * 60), m: ['GOOD', 'CALM', 'GREAT', 'TIRED', 'OKAY', 'STRESSED', 'GOOD', 'LOW'][i % 8], n: '' })),
     moves: [
       { id: 9200, t: n - 86400000 * 5, type: 'ADJUST', to: 'SBI', a: 18500, n: 'Balance set to ₹18,500' },
       { id: 9201, t: n - 3600000, type: 'TRANSFER', from: 'SBI', a: 2000, n: '💳 HDFC Millennia bill' },

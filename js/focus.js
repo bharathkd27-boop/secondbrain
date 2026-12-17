@@ -1,8 +1,8 @@
 // v5.5 Deep focus — same data and rules as the phone's FocusModel.kt / FocusScreen.kt (synced both ways).
 // Fields: focusSessions [{id,s,e,m,tg,n,k,p,x,q}], focusQueue [{id,n,k,m,d,t,u}], focusTarget, focusChecked ("yyyy-mm-dd"),
 // focusRun {s,n,k,tg,q,pa,pm}. No reels / short-video tracking (the user said not to build it).
-import { st, h, register, changed, render, toast, modal, closeModal } from './core.js?v=6.1';
-import * as D from './data.js?v=6.1';
+import { st, h, register, changed, render, toast, modal, closeModal } from './core.js?v=6.2';
+import * as D from './data.js?v=6.2';
 
 export const START_TARGET = 25, STEP = 5, MAX_TARGET = 180, DAYS_FOR_RAISE = 5;
 export const KINDS = { BOOK: ['Book', '📖'], READ: ['Long read', '📰'], VIDEO: ['Lecture / video', '🎓'], STUDY: ['Study', '✍️'], WORK: ['Deep work', '💻'] };

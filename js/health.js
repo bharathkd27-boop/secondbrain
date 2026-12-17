@@ -1,9 +1,9 @@
-// Health: water, food (healthometer), fasting, sleep, mood, habits, routines, Couch-to-5K — the phone's rules and data.
-import { st, h, register, changed, render, toast, modal, closeModal } from './core.js?v=6.1';
-import * as D from './data.js?v=6.1';
-import { nstrip } from './layouts.js?v=6.1';
-import { FOODS, WORSE, BETTER } from './content/foods.js?v=6.1';
-import * as MP from './messparse.js?v=6.1';
+// Health: habits (once / X a day / tick lists), pastel mood calendar, sleep, food (healthometer), fasting, water — the phone's rules and data.
+import { st, h, register, changed, render, toast, modal, closeModal } from './core.js?v=6.2';
+import * as D from './data.js?v=6.2';
+import { nstrip } from './layouts.js?v=6.2';
+import { FOODS, WORSE, BETTER } from './content/foods.js?v=6.2';
+import * as MP from './messparse.js?v=6.2';
 
 // ---------------- healthometer (Healthometer.kt) ----------------
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -54,25 +54,7 @@ function endFast(doc, at = Date.now()) {
 }
 const fastStreak = (doc) => { const goal = (doc.fastHours ?? 16) * 3600000; let n = 0; for (const f of [...doc.fasts].sort((a, b) => b.e - a.e)) { if (f.e - f.s >= goal) n++; else break; } return n; };
 
-// ---------------- running plan (C25K.kt) ----------------
-const seg = (run, sec) => ({ run, sec }), rep = (n, ...s) => Array.from({ length: n }, () => s).flat();
-function core(wk, d) {
-  switch (wk) {
-    case 1: return rep(8, seg(1, 60), seg(0, 90)); case 2: return rep(6, seg(1, 90), seg(0, 120));
-    case 3: return rep(2, seg(1, 90), seg(0, 90), seg(1, 180), seg(0, 180));
-    case 4: return [seg(1, 180), seg(0, 90), seg(1, 300), seg(0, 150), seg(1, 180), seg(0, 90), seg(1, 300)];
-    case 5: return d === 1 ? [seg(1, 300), seg(0, 180), seg(1, 300), seg(0, 180), seg(1, 300)] : d === 2 ? [seg(1, 480), seg(0, 300), seg(1, 480)] : [seg(1, 1200)];
-    case 6: return d === 1 ? [seg(1, 300), seg(0, 180), seg(1, 480), seg(0, 180), seg(1, 300)] : d === 2 ? [seg(1, 600), seg(0, 180), seg(1, 600)] : [seg(1, 1320)];
-    case 7: return [seg(1, 1500)]; case 8: return [seg(1, 1680)]; default: return [seg(1, 1800)];
-  }
-}
-const SESSIONS = [];
-for (let wk = 1; wk <= 9; wk++) for (let d = 1; d <= 3; d++) {
-  const raw = [seg(0, 300), ...core(wk, d), seg(0, 300)], merged = [];
-  for (const s of raw) { const l = merged[merged.length - 1]; if (l && l.run === s.run) l.sec += s.sec; else merged.push({ ...s }); }
-  const runs = merged.slice(1, -1).filter((x) => x.run);
-  SESSIONS.push({ id: `W${wk}D${d}`, wk, d, segs: merged, summary: runs.length === 1 ? `Run ${runs[0].sec / 60} min non-stop` : `${runs.length} runs · ${Math.round(runs.reduce((s, x) => s + x.sec, 0) / 60)} min running total` });
-}
+// v6.2: the Couch-to-5K plan is gone (past runs stay, hidden, in doc.runs).
 
 // ---------------- helpers ----------------
 const MEALS = { BREAKFAST: ['Breakfast', '🍳'], LUNCH: ['Lunch', '🍛'], SNACK: ['Evening snack', '🥪'], DINNER: ['Dinner', '🍲'], BEVERAGE: ['Beverage', '🧋'] };
@@ -82,31 +64,93 @@ const iso = (t) => D.isoDate(t), dow = (t) => ((new Date(t).getDay() + 6) % 7) +
 const litres = (ml) => (ml / 1000).toFixed(2).replace(/\.?0+$/, '') + ' L';
 const hmFmt = (min) => (min >= 60 ? `${Math.floor(min / 60)}h ${String(min % 60).padStart(2, '0')}m` : `${min}m`);
 const dueOn = (hb, day) => !(hb.s && iso(day) < hb.s) && (!(hb.d || []).length || hb.d.includes(dow(day)));
-const habitDone = (doc, hb, day) => doc.habitChecks.includes(`${iso(day)}|${hb.id}`);
-function habitStreak(doc, hb) {
+// ---------------- v6.2 habits: once a day, X times a day (hb.x) or a tick list (hb.st) — same rules as the phone ----------------
+const hKey = (day, hb) => `${iso(day)}|${hb.id}`, sKey = (day, hb, i) => `${iso(day)}|${hb.id}|${i}`;
+export const habitGoal = (hb) => ((hb.st || []).length ? hb.st.length : Math.max(1, hb.x || 1));
+const counted = (hb) => !(hb.st || []).length && (hb.x || 1) > 1;
+/** How many of the day's goal are done (a day ticked as a whole always reads as the goal). */
+export function habitCount(doc, hb, day) {
+  if (doc.habitChecks.includes(hKey(day, hb))) return habitGoal(hb);
+  const steps = (hb.st || []).filter((_, i) => doc.routineChecks.includes(sKey(day, hb, i))).length;
+  return Math.min(habitGoal(hb), Math.max(steps, (doc.habitCounts || {})[hKey(day, hb)] || 0));
+}
+export const habitDone = (doc, hb, day) => doc.habitChecks.includes(hKey(day, hb)) || habitCount(doc, hb, day) >= habitGoal(hb);
+const habitProgress = (doc, hb, day) => habitCount(doc, hb, day) / habitGoal(hb);
+export function habitStreak(doc, hb) {
   let d = D.startOfDay(); if (!dueOn(hb, d) || !habitDone(doc, hb, d)) d = D.addDays(d, -1);
   let n = 0, g = 0; while ((!hb.s || iso(d) >= hb.s) && g++ < 3700) { if (dueOn(hb, d)) { if (habitDone(doc, hb, d)) n++; else break; } d = D.addDays(d, -1); }
   return n;
 }
-const stepDone = (doc, r, i, day = D.startOfDay()) => doc.routineChecks.includes(`${iso(day)}|${r.id}|${i}`);
-function routineStreak(doc, r) {
-  const done = (d) => r.steps.every((_, i) => stepDone(doc, r, i, d));
-  let d = D.startOfDay(); if (!done(d)) d = D.addDays(d, -1); let n = 0; while (done(d) && n < 3650) { n++; d = D.addDays(d, -1); } return n;
+function habitBest(doc, hb) {
+  let best = 0, run = 0, d = hb.s ? D.parseIso(hb.s) : D.addDays(D.startOfDay(), -400); const end = D.startOfDay();
+  for (let g = 0; d <= end && g < 4000; g++, d = D.addDays(d, 1)) if (dueOn(hb, d)) { if (habitDone(doc, hb, d)) best = Math.max(best, ++run); else if (d < end) run = 0; }
+  return best;
+}
+/** Keeps the whole-day tick (what streaks and older versions read) in step with the count. */
+function syncDone(doc, hb, day, n) {
+  const k = hKey(day, hb), i = doc.habitChecks.indexOf(k);
+  if (n >= habitGoal(hb)) { if (i < 0) doc.habitChecks.push(k); } else if (i >= 0) doc.habitChecks.splice(i, 1);
+}
+export function setHabitCount(doc, hb, day, n) {
+  const v = Math.max(0, Math.min(habitGoal(hb), n)); doc.habitCounts ||= {};
+  if (v === 0) delete doc.habitCounts[hKey(day, hb)]; else doc.habitCounts[hKey(day, hb)] = v;
+  syncDone(doc, hb, day, v);
+}
+export function toggleHabitStep(doc, hb, day, i) {
+  if (doc.habitChecks.includes(hKey(day, hb))) (hb.st || []).forEach((_, j) => { if (!doc.routineChecks.includes(sKey(day, hb, j))) doc.routineChecks.push(sKey(day, hb, j)); });
+  const k = sKey(day, hb, i), at = doc.routineChecks.indexOf(k);
+  if (at >= 0) doc.routineChecks.splice(at, 1); else doc.routineChecks.push(k);
+  syncDone(doc, hb, day, hb.st.filter((_, j) => doc.routineChecks.includes(sKey(day, hb, j))).length);
+}
+function setHabitSteps(doc, hb, day, done) {
+  hb.st.forEach((_, i) => { const k = sKey(day, hb, i), at = doc.routineChecks.indexOf(k); if (done) { if (at < 0) doc.routineChecks.push(k); } else if (at >= 0) doc.routineChecks.splice(at, 1); });
+  syncDone(doc, hb, day, done ? habitGoal(hb) : 0);
+}
+/** Whole day done / not done, any kind of habit. */
+export function toggleHabit(doc, hb, day) {
+  const done = habitDone(doc, hb, day);
+  if ((hb.st || []).length) setHabitSteps(doc, hb, day, !done);
+  else if (counted(hb)) setHabitCount(doc, hb, day, done ? 0 : habitGoal(hb));
+  else { const k = hKey(day, hb), i = doc.habitChecks.indexOf(k); if (i >= 0) doc.habitChecks.splice(i, 1); else doc.habitChecks.push(k); }
+}
+/** One more today (once a day: tick); at the goal it starts again from zero. */
+export function bumpHabit(doc, hb, day) {
+  if ((hb.st || []).length) { const next = hb.st.findIndex((_, i) => !doc.routineChecks.includes(sKey(day, hb, i))); if (next >= 0) toggleHabitStep(doc, hb, day, next); else setHabitSteps(doc, hb, day, false); }
+  else if (counted(hb)) { const c = habitCount(doc, hb, day); setHabitCount(doc, hb, day, c >= habitGoal(hb) ? 0 : c + 1); }
+  else toggleHabit(doc, hb, day);
+}
+const kindLabel = (hb) => ((hb.st || []).length ? `Tick list · ${hb.st.length} steps` : (hb.x || 1) > 1 ? `${hb.x}× a day` : 'Once a day');
+/** Old routines become tick-list habits with the same id, steps and history (the phone does the same). */
+export function migrateRoutines(doc) {
+  if (!Array.isArray(doc.routines) || !doc.routines.length) return false;
+  if (!Array.isArray(doc.habits)) doc.habits = []; if (!Array.isArray(doc.habitChecks)) doc.habitChecks = []; if (!Array.isArray(doc.routineChecks)) doc.routineChecks = [];
+  for (const r of doc.routines) {
+    if (doc.habits.some((x) => x.id === r.id)) continue;
+    const mine = doc.routineChecks.map((k) => k.split('|')).filter((p) => p.length === 3 && p[1] === String(r.id)), steps = r.steps || [];
+    const first = mine.map((p) => p[0]).sort()[0];
+    const hb = { id: r.id, n: r.name || 'Routine', e: r.emoji || '✅', d: [], s: first || iso(Date.now()) };
+    if (r.time != null) hb.t = r.time; if (steps.length > 1) hb.x = steps.length; if (steps.length) hb.st = [...steps];
+    doc.habits.push(hb);
+    for (const d of [...new Set(mine.map((p) => p[0]))]) if (steps.every((_, i) => doc.routineChecks.includes(`${d}|${r.id}|${i}`)) && !doc.habitChecks.includes(`${d}|${r.id}`)) doc.habitChecks.push(`${d}|${r.id}`);
+  }
+  doc.routines = [];
+  return true;
 }
 function ensureHealth(doc) {
   for (const k of ['water', 'food', 'fasts', 'sleeps', 'moods', 'habits', 'habitChecks', 'routines', 'routineChecks', 'runs']) if (!Array.isArray(doc[k])) doc[k] = [];
+  if (!doc.habitCounts || typeof doc.habitCounts !== 'object' || Array.isArray(doc.habitCounts)) doc.habitCounts = {};
 }
 
-const TABS = [['water', '💧 Water'], ['food', '🍽 Food'], ['fast', '⏳ Fast'], ['sleep', '🌙 Sleep'], ['mood', '💜 Mood'], ['habits', '🔥 Habits'], ['routines', '✨ Routines'], ['run', '🏃 Run']];
+const TABS = [['habits', '🔥 Habits'], ['mood', '🌈 Mood'], ['sleep', '🌙 Sleep'], ['food', '🍽 Food'], ['fast', '⏳ Fast'], ['water', '💧 Water']];
 
 function view() {
   const doc = st.doc; ensureHealth(doc);
-  const tab = st.ui.htab || 'water';
+  const tab = TABS.some(([k]) => k === st.ui.htab) ? st.ui.htab : 'habits';
   const head = `<header class="head"><h2>Health</h2></header><div class="seg wrap">${TABS.map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" data-a="hTab" data-v="${k}">${l}</button>`).join('')}</div>`;
   // v6.1 (Step 6): the open page gets the template's numbered strip ("01 WATER")
-  const TONE = { water: 'sky', food: 'red', fast: 'amber', sleep: 'sky', mood: 'red', habits: 'amber', routines: 'green', run: 'amber' };
+  const TONE = { water: 'sky', food: 'red', fast: 'amber', sleep: 'sky', mood: 'red', habits: 'green' };
   const label = (TABS.find(([k]) => k === tab) || TABS[0])[1].replace(/^\S+\s/, '');
-  return head + nstrip(TONE[tab] || 'sky', 1, label) + ({ water, food, fast, sleep, mood, habits, routines, run }[tab] || water)(doc);
+  return head + nstrip(TONE[tab] || 'sky', 1, label) + ({ water, food, fast, sleep, mood, habits }[tab] || habits)(doc);
 }
 
 function water(doc) {
@@ -236,7 +280,23 @@ function fast(doc) {
   return `<section class="card">${main}</section>
   <section class="card"><h3>Plan</h3><div class="chips">${PLANS.map((p) => `<button class="chipb ${p === hrs ? 'on' : ''}" data-a="hPlan" data-v="${p}">${p}:${24 - p}</button>`).join('')}</div>
     <p class="muted small">The eating window opens only after a completed fast. Black coffee, plain tea and water don’t break a fast.</p></section>
-  <section class="card"><h3>Recent fasts</h3>${[...doc.fasts].sort((a, b) => b.e - a.e).slice(0, 10).map((f) => `<div class="item"><div class="grow">${h(D.dueLabel(f.s, true))}</div><b>${D.fmtSpan(f.e - f.s)}</b>${f.e - f.s >= goal ? '✅' : ''}</div>`).join('') || '<p class="muted">None yet.</p>'}</section>`;
+  <section class="card"><h3>Fasting log <button class="link" data-a="hFastEdit">+ Add</button></h3>
+    ${doc.fastStart != null ? `<div class="item clickable" data-a="hFastMove"><span class="emoji">⏳</span><div class="grow"><div>Fasting now</div><div class="muted small">Started ${h(D.dueLabel(doc.fastStart, true))} · tap to change</div></div></div>` : ''}
+    ${[...doc.fasts].sort((a, b) => b.e - a.e).slice(0, st.ui.fastAll ? 400 : 10).map((f) => `<div class="item clickable" data-a="hFastEdit" data-v="${f.s}"><div class="grow"><div>${h(D.dueLabel(f.s, true))}</div><div class="muted small">ended ${h(D.dueLabel(f.e, true))}</div></div><b>${D.fmtSpan(f.e - f.s)}</b>${f.e - f.s >= goal ? '✅' : ''}</div>`).join('') || '<p class="muted">None yet.</p>'}
+    ${doc.fasts.length > 10 && !st.ui.fastAll ? `<button class="link" data-a="hFastAll">Show all ${doc.fasts.length}</button>` : ''}
+    <p class="muted small">Tap a fast to change when it started or ended, or to remove it.</p></section>`;
+}
+/** v6.2: add or edit a past fast (start and end), same checks as the phone. */
+function fastDialog(f) {
+  const doc = st.doc, now = Date.now(), s0 = f ? f.s : now - 16 * 3600000, e0 = f ? f.e : now;
+  modal(f ? 'Edit fast' : 'Add a past fast', `<label>Started<input type="datetime-local" name="s" required value="${dtl(s0)}"></label>
+    <label>Ended<input type="datetime-local" name="e" required value="${dtl(e0)}"></label>`, (fd) => {
+    const s = new Date(String(fd.get('s'))).getTime(), e = new Date(String(fd.get('e'))).getTime();
+    if (!(e > s)) { toast('The end must be after the start'); return false; }
+    if (e > Date.now() + 60000) { toast('The end can’t be in the future'); return false; }
+    if (f) Object.assign(f, { s, e }); else doc.fasts.push({ s, e });
+    doc.fasts.sort((a, b) => a.s - b.s);
+  }, f ? `<button type="button" class="ghost danger" data-a="hFastDel" data-v="${f.s}">Delete</button>` : '');
 }
 
 function sleep(doc) {
@@ -254,68 +314,130 @@ function sleep(doc) {
 }
 const dtl = (t) => { const d = new Date(t); const p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
 
+// ---------------- v6.2 pastel mood calendar (MoodCalendar.kt) ----------------
+export const MOOD_PASTEL = { GREAT: '#FFE6A0', GOOD: '#BDEFD0', CALM: '#BFE3F7', OKAY: '#E3DDF2', TIRED: '#E6CCF5', STRESSED: '#FFD2B3', LOW: '#CCD6EE', SAD: '#BCC6F7', ANGRY: '#F8B9C2' };
+/** The mood of a day = the last one logged that day. */
+export function moodOn(doc, day) { const d0 = D.startOfDay(day), d1 = D.addDays(d0, 1); return doc.moods.filter((m) => m.t >= d0 && m.t < d1).sort((a, b) => a.t - b.t).pop() || null; }
+function moodsByDay(doc, year) { const m = new Map(); for (const x of [...doc.moods].sort((a, b) => a.t - b.t)) if (new Date(x.t).getFullYear() === year) m.set(iso(x.t), x.m); return m; }
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const MONTH = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
 function mood(doc) {
-  const week = doc.moods.filter((m) => m.t >= D.addDays(D.startOfDay(), -6));
-  const avg = week.length ? week.reduce((a, m) => a + (MOODS[m.m]?.[2] || 3), 0) / week.length : null;
-  return `<section class="card"><h3>How are you feeling?${avg != null ? ` <span class="muted small">7-day average ${avg.toFixed(1)}/5</span>` : ''}</h3>
-    <form id="hMood"><div class="chips">${Object.entries(MOODS).map(([k, [e, l]]) => `<label class="chipb"><input type="radio" name="m" value="${k}" required> ${e} ${l}</label>`).join('')}</div>
-    <div class="row gap"><input name="n" placeholder="What’s behind it? (optional)" class="grow"><button class="primary">Save</button></div></form></section>
-  <section class="card">${[...doc.moods].sort((a, b) => b.t - a.t).slice(0, 30).map((m) => `<div class="item"><span class="emoji">${MOODS[m.m]?.[0] || '•'}</span><div class="grow"><div>${MOODS[m.m]?.[1] || m.m}${m.n ? ' — ' + h(m.n) : ''}</div><div class="muted small">${h(D.dueLabel(m.t, true))}</div></div><button class="icon" data-a="hMoodDel" data-id="${m.id}">🗑</button></div>`).join('') || '<p class="muted">No moods logged yet.</p>'}</section>`;
+  const today = D.startOfDay(), now = new Date();
+  const ym = st.ui.mcal || [now.getFullYear(), now.getMonth()], [y, m] = ym;
+  const first = new Date(y, m, 1), days = new Date(y, m + 1, 0).getDate(), lead = (first.getDay() + 6) % 7;
+  const todays = moodOn(doc, today);
+  const cells = [];
+  for (let i = 0; i < lead; i++) cells.push('<div class="mc-cell blank"></div>');
+  const counts = {};
+  for (let d = 1; d <= days; d++) {
+    const t = new Date(y, m, d).getTime(), x = moodOn(doc, t), fut = t > today;
+    if (x) counts[x.m] = (counts[x.m] || 0) + 1;
+    cells.push(`<button class="mc-cell ${t === today ? 'today' : ''} ${fut ? 'future' : ''}" ${fut ? 'disabled' : `data-a="hMoodDay" data-v="${t}"`} style="${x ? `background:${MOOD_PASTEL[x.m] || '#F1EAF0'}` : ''}" title="${D.fmtDate(t)}${x ? ' · ' + (MOODS[x.m]?.[1] || x.m) : ''}"><span class="d">${d}</span><span class="e">${x ? MOODS[x.m]?.[0] || '•' : ''}</span></button>`);
+  }
+  const logged = Object.values(counts).reduce((a, b) => a + b, 0);
+  const top = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
+  const scores = Object.entries(counts).reduce((a, [k, n]) => a + (MOODS[k]?.[2] || 3) * n, 0);
+  const isNow = y === now.getFullYear() && m === now.getMonth();
+  // year in pixels: 12 rows × 31 squares
+  const byDay = moodsByDay(doc, y);
+  const pixels = MON.map((mn, mi) => `<div class="px-row"><span>${mn[0]}</span>${Array.from({ length: 31 }, (_, di) => {
+    const dim = new Date(y, mi + 1, 0).getDate(); if (di >= dim) return '<i class="none"></i>';
+    const k = byDay.get(`${y}-${String(mi + 1).padStart(2, '0')}-${String(di + 1).padStart(2, '0')}`);
+    return `<i style="${k ? `background:${MOOD_PASTEL[k]}` : ''}" title="${di + 1} ${mn}${k ? ' · ' + (MOODS[k]?.[1] || k) : ''}"></i>`;
+  }).join('')}</div>`).join('');
+  return `<div class="pastel">
+  <section class="mc-head"><div class="grow"><div class="over">HOW ARE YOU FEELING?</div>
+      <div class="mc-today">${todays ? `${MOODS[todays.m]?.[0] || ''} Today: ${MOODS[todays.m]?.[1] || todays.m}${todays.n ? ` — ${h(todays.n)}` : ''}` : 'Nothing logged today yet'}</div></div>
+    <button class="mc-btn" data-a="hMoodDay" data-v="${today}">${todays ? 'Change today' : '+ Log today'}</button></section>
+  <section class="mc-card"><div class="row"><button class="mc-nav" data-a="hMoodMonth" data-v="-1" aria-label="Previous month">‹</button><h3 class="grow center">${MONTH[m]} ${y}</h3><button class="mc-nav" data-a="hMoodMonth" data-v="1" ${isNow ? 'disabled' : ''} aria-label="Next month">›</button></div>
+    <div class="mc-grid">${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d) => `<div class="mc-dow">${d}</div>`).join('')}${cells.join('')}</div>
+    <p class="mc-sum">${logged ? `${logged} day${logged > 1 ? 's' : ''} logged · mostly ${MOODS[top[0]]?.[0] || ''} ${MOODS[top[0]]?.[1] || top[0]} · average ${(scores / logged).toFixed(1)}/5` : 'No moods this month yet — tap a day to add one.'}</p>
+    ${logged ? `<div class="mc-dist">${Object.entries(counts).sort((a, b) => (MOODS[b[0]]?.[2] || 0) - (MOODS[a[0]]?.[2] || 0)).map(([k, n]) => `<i style="flex:${n};background:${MOOD_PASTEL[k]}" title="${MOODS[k]?.[1] || k}: ${n}"></i>`).join('')}</div>` : ''}</section>
+  <section class="mc-card"><h3>${y} in pixels</h3><div class="pixels">${pixels}</div>
+    <div class="mc-legend">${Object.entries(MOODS).map(([k, [e, l]]) => `<span><i style="background:${MOOD_PASTEL[k]}"></i>${e} ${l}</span>`).join('')}</div></section>
+  </div>`;
+}
+/** Pick a mood for a day (a past day gets an entry at 8 PM), with a note; lists that day's entries. */
+function moodDayDialog(day) {
+  const doc = st.doc, d0 = D.startOfDay(day), list = doc.moods.filter((m) => D.startOfDay(m.t) === d0).sort((a, b) => a.t - b.t);
+  const cur = list[list.length - 1];
+  modal(d0 === D.startOfDay() ? 'How are you feeling today?' : `Mood on ${D.fmtDate(d0)}`, `<div class="mood-pick">${Object.entries(MOODS).map(([k, [e, l]]) => `<label style="background:${MOOD_PASTEL[k]}"><input type="radio" name="m" value="${k}" required ${cur?.m === k ? 'checked' : ''}><span class="e">${e}</span><span>${l}</span></label>`).join('')}</div>
+    <label>Note (optional)<input name="n" placeholder="What’s behind it?"></label>
+    ${list.length ? `<div class="muted small">Logged that day:</div>${list.map((x) => `<div class="item"><span class="emoji">${MOODS[x.m]?.[0] || '•'}</span><div class="grow">${MOODS[x.m]?.[1] || x.m}${x.n ? ' — ' + h(x.n) : ''} <span class="muted small">${D.fmtTime(x.t)}</span></div><button type="button" class="icon" data-a="hMoodDel" data-id="${x.id}">🗑</button></div>`).join('')}` : ''}`, (f) => {
+    const t = d0 === D.startOfDay() ? Date.now() : D.at(d0, 20 * 60);
+    doc.moods.push({ id: D.newId(doc), t, m: String(f.get('m')), n: String(f.get('n')).trim() });
+  });
 }
 
 function habits(doc) {
-  const today = D.startOfDay();
-  return `<section class="card"><h3>Habits <button class="link" data-a="hHabit">+ New</button></h3>
-    ${doc.habits.map((hb) => { const due = dueOn(hb, today), done = habitDone(doc, hb, today);
-      return `<div class="item"><button class="check ${done ? 'on' : ''}" data-a="hHabitTick" data-id="${hb.id}" ${due ? '' : 'disabled title="Not due today"'}>${done ? '✓' : ''}</button><span class="emoji">${h(hb.e || '✅')}</span>
-        <div class="grow clickable" data-a="hHabit" data-id="${hb.id}"><div>${h(hb.n)}</div><div class="muted small">${schedule(hb)}${hb.t != null ? ' · ' + D.fmtMinutes(hb.t) : ''}</div></div><span class="pill">🔥 ${habitStreak(doc, hb)}</span></div>
-        <div class="dots">${[13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0].map((i) => { const d = D.addDays(today, -i); return `<i class="${habitDone(doc, hb, d) ? 'on' : dueOn(hb, d) ? '' : 'off'}" title="${D.fmtDate(d)}"></i>`; }).join('')}</div>`; }).join('') || '<p class="muted">No habits yet.</p>'}
-  </section>`;
+  const today = D.startOfDay(), weeks = 20;
+  const mon = D.addDays(today, -((new Date(today).getDay() + 6) % 7));
+  const grid = (prog) => {
+    const cols = [];
+    for (let w = weeks - 1; w >= 0; w--) {
+      const start = D.addDays(mon, -7 * w);
+      cols.push(`<div class="gcol">${[0, 1, 2, 3, 4, 5, 6].map((i) => { const d = D.addDays(start, i); if (d > today) return '<i class="none"></i>';
+        const p = prog(d); const lv = p == null ? 'off' : p >= 1 ? 'l4' : p >= 0.66 ? 'l3' : p >= 0.33 ? 'l2' : p > 0 ? 'l1' : 'l0';
+        return `<i class="${lv} ${d === today ? 'today' : ''}" title="${D.fmtDate(d)}${p != null ? ` · ${Math.round(p * 100)}%` : ' · not due'}"></i>`; }).join('')}</div>`);
+    }
+    return `<div class="ghgrid"><div class="gcol dows"><b>M</b><b></b><b>W</b><b></b><b>F</b><b></b><b>S</b></div>${cols.join('')}</div>
+      <div class="glegend">Less <i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i> More</div>`;
+  };
+  const due = doc.habits.filter((hb) => dueOn(hb, today)), doneN = due.filter((hb) => habitDone(doc, hb, today)).length;
+  const all = doc.habits.length ? `<section class="card"><h3>All habits · last ${weeks} weeks <span class="muted small">${due.length ? `${doneN}/${due.length} today` : 'nothing due today'}</span></h3>
+    ${grid((d) => { const ds = doc.habits.filter((hb) => dueOn(hb, d)); return ds.length ? ds.reduce((s, hb) => s + habitProgress(doc, hb, d), 0) / ds.length : 0; })}
+    <p class="muted small">A box is fully lit when every habit due that day is done.</p></section>` : '';
+  const cards = [...doc.habits].sort((a, b) => (a.t ?? 1440) - (b.t ?? 1440)).map((hb) => {
+    const isDue = dueOn(hb, today), n = habitCount(doc, hb, today), g = habitGoal(hb), done = habitDone(doc, hb, today);
+    let todayUi = '';
+    if (isDue) {
+      if ((hb.st || []).length) todayUi = hb.st.map((s, i) => { const on = doc.habitChecks.includes(hKey(today, hb)) || doc.routineChecks.includes(sKey(today, hb, i));
+        return `<div class="item"><button class="check ${on ? 'on' : ''}" data-a="hHabitStep" data-id="${hb.id}" data-i="${i}">${on ? '✓' : ''}</button><div class="grow ${on ? 'muted' : ''}">${i + 1}. ${h(s)}</div></div>`; }).join('');
+      else if (counted(hb)) todayUi = `<div class="row gap"><button class="round" data-a="hHabitCount" data-id="${hb.id}" data-v="-1" ${n > 0 ? '' : 'disabled'}>−</button>
+        <div class="grow"><div>${n} of ${g} today${done ? ' ✅' : ''}</div><div class="bar1"><i style="width:${n / g * 100}%"></i></div></div>
+        <button class="round primary" data-a="hHabitCount" data-id="${hb.id}" data-v="1" ${n < g ? '' : 'disabled'}>+</button></div>`;
+      else todayUi = `<button class="${done ? '' : 'primary'} wide" data-a="hHabitTick" data-id="${hb.id}">${done ? '✅ Done today · tap to undo' : 'Mark done today'}</button>`;
+    }
+    return `<section class="card habit ${done ? 'done' : ''}"><div class="item"><span class="emoji">${h(hb.e || '✅')}</span>
+      <div class="grow clickable" data-a="hHabit" data-id="${hb.id}"><div><b>${h(hb.n)}</b></div><div class="muted small">${kindLabel(hb)} · ${schedule(hb)}${hb.t != null ? ' · ⏰ ' + D.fmtMinutes(hb.t) : ''}</div></div>
+      <div class="right"><b class="streak">🔥 ${habitStreak(doc, hb)}</b><div class="muted small">best ${habitBest(doc, hb)}</div></div></div>
+      ${todayUi}${grid((d) => (dueOn(hb, d) ? habitProgress(doc, hb, d) : null))}</section>`;
+  }).join('');
+  return all + (cards || '<section class="card"><p class="muted">No habits yet. Two kinds: once a day, or X times a day — or give it a tick list of steps.</p></section>')
+    + '<div class="row end"><button class="primary" data-a="hHabit">+ New habit</button></div><p class="muted small">Streaks count days in a row the target was met; days a habit isn’t due never break it.</p>';
 }
 const DAYN = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const schedule = (hb) => { const d = hb.d || []; return !d.length || d.length === 7 ? 'Every day' : d.length === 2 && d.includes(6) && d.includes(7) ? 'Weekends' : d.length === 5 && !d.includes(6) && !d.includes(7) ? 'Weekdays' : [...d].sort().map((x) => DAYN[x]).join(' '); };
 
-function routines(doc) {
-  return doc.routines.map((r) => `<section class="card"><h3>${h(r.emoji)} ${h(r.name)} ${r.time != null ? `<span class="muted small">${D.fmtMinutes(r.time)}</span>` : ''} <span class="pill">🔥 ${routineStreak(doc, r)}</span></h3>
-    ${r.steps.map((s, i) => `<div class="item"><button class="check ${stepDone(doc, r, i) ? 'on' : ''}" data-a="hStep" data-id="${r.id}" data-i="${i}">${stepDone(doc, r, i) ? '✓' : ''}</button><div class="grow">${h(s)}</div></div>`).join('')}
-    <div class="row end"><button class="link" data-a="hRoutine" data-id="${r.id}">Edit</button></div></section>`).join('') + '<div class="row end"><button data-a="hRoutine">+ New routine</button></div>';
-}
-
-function run(doc) {
-  const done = (id) => doc.runs.some((r) => r.s === id), next = SESSIONS.find((s) => !done(s.id)) || SESSIONS[SESSIONS.length - 1];
-  return `<section class="card"><h3>Next: Week ${next.wk} · Day ${next.d}</h3><p>${h(next.summary)} · ${Math.round(next.segs.reduce((s, x) => s + x.sec, 0) / 60)} min with warm-up and cool-down</p>
-    <p class="muted small">${next.segs.map((x) => `${x.run ? 'Run' : 'Walk'} ${x.sec % 60 ? `${Math.floor(x.sec / 60)}:${String(x.sec % 60).padStart(2, '0')}` : x.sec / 60 + ' min'}`).join(' → ')}</p>
-    <div class="row end"><button class="primary" data-a="hRunDone" data-v="${next.id}">Mark done</button></div>
-    <p class="muted small">The guided run (spoken cues, screen off) is on the phone — it needs to keep timing in your pocket.</p></section>
-  <section class="card"><h3>Couch to 5K · ${doc.runs.length}/27</h3><div class="c25k">${SESSIONS.map((s) => `<button class="${done(s.id) ? 'on' : ''}" data-a="hRunToggle" data-v="${s.id}" title="${h(s.summary)}">W${s.wk}D${s.d}</button>`).join('')}</div></section>`;
-}
-
 function habitDialog(hb) {
+  const kind = (hb?.st || []).length ? 'steps' : (hb?.x || 1) > 1 ? 'times' : 'once';
   modal(hb ? 'Edit habit' : 'New habit', `<div class="row gap"><label style="width:80px">Emoji<input name="e" value="${h(hb?.e || '✅')}" maxlength="4"></label><label class="grow">Habit<input name="n" value="${h(hb?.n || '')}" required></label></div>
+    <label>How often each day<select name="k"><option value="once" ${kind === 'once' ? 'selected' : ''}>Once a day</option><option value="times" ${kind === 'times' ? 'selected' : ''}>X times a day</option><option value="steps" ${kind === 'steps' ? 'selected' : ''}>Tick list of steps</option></select></label>
+    <label>Times a day (for “X times a day”)<input name="x" type="number" min="2" max="99" value="${kind === 'times' ? hb.x : 2}"></label>
+    <label>Steps, one per line (for “Tick list”)<textarea name="st" rows="4">${h((hb?.st || []).join('\n'))}</textarea></label>
     <div class="chips">${[1, 2, 3, 4, 5, 6, 7].map((d) => `<label class="chipb"><input type="checkbox" name="d" value="${d}" ${(hb?.d || []).includes(d) ? 'checked' : ''}> ${DAYN[d]}</label>`).join('')}</div>
-    <p class="muted small">No days ticked = every day.</p><label>Reminder (on the phone)<input type="time" name="t" value="${hb?.t != null ? `${String(Math.floor(hb.t / 60)).padStart(2, '0')}:${String(hb.t % 60).padStart(2, '0')}` : ''}"></label>`,
+    <p class="muted small">No days ticked = every day. The day counts for the streak once the whole target is met.</p><label>Reminder (on the phone)<input type="time" name="t" value="${hb?.t != null ? `${String(Math.floor(hb.t / 60)).padStart(2, '0')}:${String(hb.t % 60).padStart(2, '0')}` : ''}"></label>`,
   (f) => {
     const doc = st.doc, t = f.get('t') ? (([a, b]) => a * 60 + b)(String(f.get('t')).split(':').map(Number)) : null;
+    const k = String(f.get('k')), steps = String(f.get('st')).split('\n').map((x) => x.trim()).filter(Boolean), x = Math.round(Number(f.get('x')));
+    if (k === 'steps' && !steps.length) { toast('Add at least one step'); return false; }
+    if (k === 'times' && !(x >= 2 && x <= 99)) { toast('Times a day: 2 to 99'); return false; }
     const v = { n: String(f.get('n')).trim(), e: String(f.get('e')).trim() || '✅', d: f.getAll('d').map(Number) };
-    if (hb) { Object.assign(hb, v); if (t != null) hb.t = t; else delete hb.t; }
-    else { const n = { id: D.newId(doc), ...v, s: D.isoDate(Date.now()) }; if (t != null) n.t = t; doc.habits.push(n); }
+    const target = hb || { id: D.newId(doc), s: D.isoDate(Date.now()) };
+    Object.assign(target, v); delete target.x; delete target.st;
+    if (k === 'times') target.x = x;
+    if (k === 'steps') { target.st = steps; if (steps.length > 1) target.x = steps.length; }
+    if (t != null) target.t = t; else delete target.t;
+    if (!hb) doc.habits.push(target);
   }, hb ? `<button type="button" class="ghost danger" data-a="hHabitDel" data-id="${hb.id}">Delete</button>` : '');
-}
-function routineDialog(r) {
-  modal(r ? 'Edit routine' : 'New routine', `<div class="row gap"><label style="width:80px">Emoji<input name="e" value="${h(r?.emoji || '✨')}" maxlength="4"></label><label class="grow">Name<input name="n" value="${h(r?.name || '')}" required></label></div>
-    <label>Steps (one per line)<textarea name="s" rows="5">${h((r?.steps || []).join('\n'))}</textarea></label>
-    <label>Reminder (on the phone)<input type="time" name="t" value="${r?.time != null ? `${String(Math.floor(r.time / 60)).padStart(2, '0')}:${String(r.time % 60).padStart(2, '0')}` : ''}"></label>`,
-  (f) => {
-    const doc = st.doc, t = f.get('t') ? (([a, b]) => a * 60 + b)(String(f.get('t')).split(':').map(Number)) : null;
-    const v = { name: String(f.get('n')).trim(), emoji: String(f.get('e')).trim() || '✨', steps: String(f.get('s')).split('\n').map((x) => x.trim()).filter(Boolean) };
-    if (r) { Object.assign(r, v); if (t != null) r.time = t; else delete r.time; } else { const n = { id: D.newId(doc), ...v }; if (t != null) n.time = t; doc.routines.push(n); }
-  }, r ? `<button type="button" class="ghost danger" data-a="hRoutineDel" data-id="${r.id}">Delete</button>` : '');
 }
 
 let fastTick;
 register({
   nav: [['health', '💗', 'Health']],
   views: { health: view },
+  prep: [migrateRoutines],   // v6.2: old routines become tick-list habits
   after: { health() { clearInterval(fastTick); const doc = st.doc; if (doc.fastStart != null) fastTick = setInterval(() => { const el = document.getElementById('fastClock'); if (el) el.textContent = D.fmtSpan(Date.now() - doc.fastStart); else clearInterval(fastTick); }, 30000); } },
   forms: {
     hFood(fd) {
@@ -347,18 +469,31 @@ register({
     hMessMenu() { draft = null; messNote = ''; readDays = []; messMenu(); },
     hFoodDel(el) { const doc = st.doc, f = doc.food.find((x) => x.id === Number(el.dataset.id)); if (!f) return; doc.food = doc.food.filter((x) => x !== f); toast('Removed', () => doc.food.push(f)); changed(); },
     hFastStart() { const doc = st.doc; doc.fastStart = Date.now(); delete doc.eatStart; changed(); },
+    hFastEdit(el) { fastDialog(el.dataset.v ? st.doc.fasts.find((f) => f.s === Number(el.dataset.v)) : null); },
+    hFastAll() { st.ui.fastAll = true; render(); },
+    hFastDel(el) { const doc = st.doc, f = doc.fasts.find((x) => x.s === Number(el.dataset.v)); if (!f) return; doc.fasts = doc.fasts.filter((x) => x !== f); closeModal(); toast('Fast removed', () => { doc.fasts.push(f); doc.fasts.sort((a, b) => a.s - b.s); }); changed(); },
+    hFastMove() {
+      const doc = st.doc; if (doc.fastStart == null) return;
+      modal('When did this fast start?', `<label>Started<input type="datetime-local" name="s" required value="${dtl(doc.fastStart)}"></label>`, (fd) => {
+        const s = new Date(String(fd.get('s'))).getTime(); if (!isFinite(s) || s > Date.now()) { toast('The start can’t be in the future'); return false; }
+        doc.fastStart = s;
+      });
+    },
     hFastEnd() { endFast(st.doc); changed(); },
     hFastCancel() { if (confirm('Cancel this fast? It won’t be saved.')) { delete st.doc.fastStart; changed(); } },
     hPlan(el) { st.doc.fastHours = Number(el.dataset.v); changed(); },
     hSleepDel(el) { const doc = st.doc, s = doc.sleeps.find((x) => x.id === Number(el.dataset.id)); if (!s) return; doc.sleeps = doc.sleeps.filter((x) => x !== s); toast('Night removed', () => doc.sleeps.push(s)); changed(); },
-    hMoodDel(el) { const doc = st.doc, m = doc.moods.find((x) => x.id === Number(el.dataset.id)); if (!m) return; doc.moods = doc.moods.filter((x) => x !== m); toast('Removed', () => doc.moods.push(m)); changed(); },
+    hMoodDel(el) { const doc = st.doc, m = doc.moods.find((x) => x.id === Number(el.dataset.id)); if (!m) return; doc.moods = doc.moods.filter((x) => x !== m); closeModal(); toast('Removed', () => doc.moods.push(m)); changed(); },
     hHabit(el) { habitDialog(el.dataset.id ? st.doc.habits.find((x) => x.id === Number(el.dataset.id)) : null); },
-    hHabitTick(el) { const doc = st.doc, k = `${iso(Date.now())}|${el.dataset.id}`; const i = doc.habitChecks.indexOf(k); if (i >= 0) doc.habitChecks.splice(i, 1); else doc.habitChecks.push(k); changed(); },
+    hHabitTick(el) {
+      const doc = st.doc, hb = doc.habits.find((x) => x.id === Number(el.dataset.id)); if (!hb) return;
+      toggleHabit(doc, hb, D.startOfDay());
+      if (habitDone(doc, hb, D.startOfDay())) toast(`${hb.e || '✅'} Done · 🔥 ${habitStreak(doc, hb)}`); changed();
+    },
+    hHabitStep(el) { const doc = st.doc, hb = doc.habits.find((x) => x.id === Number(el.dataset.id)); if (!hb) return; toggleHabitStep(doc, hb, D.startOfDay(), Number(el.dataset.i)); if (habitDone(doc, hb, D.startOfDay())) toast(`${hb.e || '✅'} ${hb.n} done · 🔥 ${habitStreak(doc, hb)}`); changed(); },
+    hHabitCount(el) { const doc = st.doc, hb = doc.habits.find((x) => x.id === Number(el.dataset.id)); if (!hb) return; const d = D.startOfDay(); setHabitCount(doc, hb, d, habitCount(doc, hb, d) + Number(el.dataset.v)); if (Number(el.dataset.v) > 0 && habitDone(doc, hb, d)) toast(`${hb.e || '✅'} ${hb.n} done · 🔥 ${habitStreak(doc, hb)}`); changed(); },
     hHabitDel(el) { const doc = st.doc, hb = doc.habits.find((x) => x.id === Number(el.dataset.id)); if (!hb || !confirm(`Delete ${hb.n}?`)) return; doc.habits = doc.habits.filter((x) => x !== hb); closeModal(); toast('Habit deleted', () => doc.habits.push(hb)); changed(); },
-    hStep(el) { const doc = st.doc, k = `${iso(Date.now())}|${el.dataset.id}|${el.dataset.i}`; const i = doc.routineChecks.indexOf(k); if (i >= 0) doc.routineChecks.splice(i, 1); else doc.routineChecks.push(k); changed(); },
-    hRoutine(el) { routineDialog(el.dataset.id ? st.doc.routines.find((x) => x.id === Number(el.dataset.id)) : null); },
-    hRoutineDel(el) { const doc = st.doc, r = doc.routines.find((x) => x.id === Number(el.dataset.id)); if (!r || !confirm(`Delete ${r.name}?`)) return; doc.routines = doc.routines.filter((x) => x !== r); closeModal(); changed(); },
-    hRunDone(el) { st.doc.runs.push({ s: el.dataset.v, t: Date.now() }); toast('🏃 Run logged'); changed(); },
-    hRunToggle(el) { const doc = st.doc, id = el.dataset.v; if (doc.runs.some((r) => r.s === id)) doc.runs = doc.runs.filter((r) => r.s !== id); else doc.runs.push({ s: id, t: Date.now() }); changed(); },
+    hMoodDay(el) { moodDayDialog(Number(el.dataset.v)); },
+    hMoodMonth(el) { const now = new Date(), [y, m] = st.ui.mcal || [now.getFullYear(), now.getMonth()], d = new Date(y, m + Number(el.dataset.v), 1); if (d > now) return; st.ui.mcal = [d.getFullYear(), d.getMonth()]; render(); },
   },
 });

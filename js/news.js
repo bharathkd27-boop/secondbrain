@@ -1,8 +1,8 @@
 // News: the curated list your phone fetched last (browsers can't read the publishers' feeds themselves), shared via sync.
 // Opening an article marks it read (the phone dims it too); ☆ saves it to the phone's Saved list.
-import { st, h, register, changed, render } from './core.js?v=6.1';
-import * as D from './data.js?v=6.1';
-import { nsec } from './layouts.js?v=6.1';
+import { st, h, register, changed, render } from './core.js?v=6.2';
+import * as D from './data.js?v=6.2';
+import { nsec } from './layouts.js?v=6.2';
 
 function items(doc) {
   const seen = new Set();

@@ -1,8 +1,8 @@
 // v5.6 / web v5.8 — MBA revision, Concept of the day and Reels. Same rules as the phone's Revise.kt
 // (web/test replays the phone's revise-vectors.json). The concept bank is generated: content/concepts.js.
-import { st, h, register, changed, render, toast, modal, sheet, closeModal } from './core.js?v=6.1';
-import * as D from './data.js?v=6.1';
-import { BANK } from './content/concepts.js?v=6.1';
+import { st, h, register, changed, render, toast, modal, sheet, closeModal } from './core.js?v=6.2';
+import * as D from './data.js?v=6.2';
+import { BANK } from './content/concepts.js?v=6.2';
 
 export const DAILY = 8, MY = 'MY';
 const INTERVAL = [1, 1, 3, 7, 14, 30];

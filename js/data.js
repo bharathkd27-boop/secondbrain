@@ -54,7 +54,8 @@ export function clean(o) { for (const k of Object.keys(o)) if (o[k] === null || 
 
 let lastId = 0;
 export function newId(doc) {
-  if (!lastId) for (const k of ['tasks', 'notes', 'expenses', 'companies', 'bookmarks', 'journal', 'classes', 'timeEntries']) for (const x of doc[k] || []) lastId = Math.max(lastId, x.id || 0);
+  // v6.2: recurring payments' ids (id×1000+month, ≥ 1e14) are made from another id and never set the pace
+  if (!lastId) for (const k of ['tasks', 'notes', 'expenses', 'companies', 'bookmarks', 'journal', 'classes', 'timeEntries', 'habits', 'recurring']) for (const x of doc[k] || []) if ((x.id || 0) < 1e14) lastId = Math.max(lastId, x.id || 0);
   lastId = Math.max(now(), lastId + 1);
   return lastId;
 }

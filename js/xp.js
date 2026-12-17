@@ -1,6 +1,6 @@
 // v5.5 / web v5.7 — Level + XP, same rules as the phone's Xp.kt. XP is never stored: it is worked out from history
 // both apps already keep and sync, so they always agree. web/test checks this file against the phone's answer.
-import * as D from './data.js?v=6.1';
+import * as D from './data.js?v=6.2';
 
 export const SOURCES = [
   ['TASK', 'Tasks done', '✅', '10 per task ticked off'],

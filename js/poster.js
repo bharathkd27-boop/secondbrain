@@ -1,13 +1,13 @@
 // v5.6 — the approved Today mockup (design/approved-today-mockup.html), same as the phone's Poster.kt:
 // red news ticker, gold date block + greeting card + red block, "ON NOW!" banner, 4×2 check-in tiles with corner badges,
 // Top 3 + Countdown, deep-read combo, and a 5-tab bar (Today · Plan · + · Career · Learn) on narrow screens.
-import { st, h, register, changed, toast, modal, sheet } from './core.js?v=6.1';
-import * as XP from './xp.js?v=6.1';
-import * as RV from './revise.js?v=6.1';
-import * as D from './data.js?v=6.1';
-import * as F from './focus.js?v=6.1';
-import { courseStats } from './classes.js?v=6.1';
-import { nextMonthDay } from './money.js?v=6.1';
+import { st, h, register, changed, toast, modal, sheet } from './core.js?v=6.2';
+import * as XP from './xp.js?v=6.2';
+import * as RV from './revise.js?v=6.2';
+import * as D from './data.js?v=6.2';
+import * as F from './focus.js?v=6.2';
+import { courseStats } from './classes.js?v=6.2';
+import { nextMonthDay } from './money.js?v=6.2';
 
 const MOODS = { GREAT: ['😄', 'Great'], GOOD: ['🙂', 'Good'], CALM: ['😌', 'Calm'], OKAY: ['😐', 'Okay'], TIRED: ['😴', 'Tired'], STRESSED: ['😤', 'Stressed'], LOW: ['😔', 'Low'], SAD: ['😢', 'Sad'] };
 const SLEEPQ = ['', 'awful', 'poor', 'okay', 'good', 'great'];
@@ -138,7 +138,7 @@ setInterval(() => { for (const el of document.querySelectorAll('[data-cd]')) el.
 
 // ---------- the 6-button bar (v5.9, Step 4: the full template's Today · Plan · + · Career · Learn · Life) ----------
 // A pill is a page ('tasks') or a page's own tab: [page, tab, label] (Health and Money keep their tab in st.ui.htab / st.ui.mtab).
-const HT = [['routines', '✨ Routines'], ['habits', '🔥 Habits'], ['sleep', '🌙 Sleep'], ['food', '🍽 Food & mess'], ['fast', '⏳ Fasting'], ['water', '💧 Water'], ['run', '🏃 Run'], ['mood', '💜 Mood']];
+const HT = [['habits', '🔥 Habits'], ['mood', '🌈 Mood'], ['sleep', '🌙 Sleep'], ['food', '🍽 Food & mess'], ['fast', '⏳ Fasting'], ['water', '💧 Water']];   // v6.2: Routines are habits now, C25K is gone
 const MT = [['spend', '💸 Money'], ['accounts', '🏦 Accounts'], ['cards', '💳 Credit cards'], ['owed', '🤝 Owed to me']];
 export const GROUPS = {
   today: ['today', 'review'],
@@ -162,7 +162,7 @@ export function dockPills(v, nav) {
   const open = (tag) => { const n = (st.doc?.tasks || []).filter((t) => !t.done && t.tag === tag).length; return n ? ` · ${n}` : ''; };
   return GROUPS[g].filter((x) => has(pageOf(x))).map((x) => {
     if (!Array.isArray(x)) return [`#/${x}`, SUBL[x] + (x === 'admin' ? open('ADMIN') : x === 'prep' ? open('PREP') : ''), x === v, ''];
-    const [view, sub, label] = x, cur = view === 'health' ? (st.ui.htab || 'water') : (st.ui.mtab || 'spend');
+    const [view, sub, label] = x, cur = view === 'health' ? (st.ui.htab || 'habits') : (st.ui.mtab || 'spend');
     return [`#/${view}`, label, view === v && cur === sub, `data-a="jumpSub" data-view="${view}" data-v="${sub}"`];
   });
 }
@@ -170,8 +170,8 @@ export function dockHtml(v, nav) {
   const has = (k) => nav.some((n) => n[0] === k);
   const g = groupOf(v);
   const first = (k) => GROUPS[k].map(pageOf).find(has) || pageOf(GROUPS[k][0]);
-  // Life opens Health at its first tab (Water on the web, as before)
-  const btn = (k) => `<a href="#/${first(k)}" class="${g === k ? 'on' : ''}"${k === 'life' ? ' data-a="jumpSub" data-view="health" data-v="water"' : ''}><span>${ICON[k]}</span><small>${LABEL[k]}</small></a>`;
+  // Life opens Health at its first tab (v6.2: Habits, like the phone)
+  const btn = (k) => `<a href="#/${first(k)}" class="${g === k ? 'on' : ''}"${k === 'life' ? ' data-a="jumpSub" data-view="health" data-v="habits"' : ''}><span>${ICON[k]}</span><small>${LABEL[k]}</small></a>`;
   const pills = dockPills(v, nav);
   const subs = pills.length > 1 ? `<nav class="psubs">${pills.map(([href, l, on, a]) => `<a href="${href}" class="${on ? 'on' : ''}" ${a}>${h(l)}</a>`).join('')}</nav>` : '';
   return `${subs}<nav class="dock pdock" aria-label="Sections">${btn('today')}${btn('plan')}<button class="pplus" data-a="pPlus" title="Add anything">+</button>${btn('career')}${btn('learn')}${btn('life')}</nav>`;

@@ -1,6 +1,6 @@
 // Timer (Toggl-style) — same entries and projects as the phone's Plan → Timer.
-import { st, h, register, changed, render, toast, modal } from './core.js?v=6.1';
-import * as D from './data.js?v=6.1';
+import { st, h, register, changed, render, toast, modal } from './core.js?v=6.2';
+import * as D from './data.js?v=6.2';
 
 export const color = (c) => '#' + ((Number(c) || 0x8E8AA3) & 0xFFFFFF).toString(16).padStart(6, '0');
 const PROJECT_COLORS = [0xFFC4B0FA, 0xFFF5A3CF, 0xFF8CCBF5, 0xFF8FE0AE, 0xFFFBB487, 0xFFF5D878, 0xFF9ADFD6, 0xFFF79A9A, 0xFFA9B4F8, 0xFFA3A3A3];

@@ -1,7 +1,7 @@
 // Shelf: what you're reading / watching — same items as the phone. Search: Open Library (books) and TVmaze (series).
-import { st, h, register, changed, render, toast, modal, sheet, closeModal } from './core.js?v=6.1';
-import * as D from './data.js?v=6.1';
-import { nsec, ltile } from './layouts.js?v=6.1';
+import { st, h, register, changed, render, toast, modal, sheet, closeModal } from './core.js?v=6.2';
+import * as D from './data.js?v=6.2';
+import { nsec, ltile } from './layouts.js?v=6.2';
 
 const KINDS = { BOOK: ['Book', '📖'], MOVIE: ['Movie', '🎬'], SERIES: ['Series', '📺'], VIDEO: ['Video', '▶️'], OTHER: ['Other', '🎞️'] };
 const READ = ['Kindle', 'Paperback', 'Hardcover', 'Kindle Unlimited', 'Audible', 'Google Play Books', 'Apple Books', 'Library', 'PDF / ePub', 'Borrowed', 'Other'];

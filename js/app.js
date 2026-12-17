@@ -1,23 +1,23 @@
 // Second Brain web — login, sync loop and the screens.
-import * as S from './sync.js?v=6.1';
-import * as D from './data.js?v=6.1';
-import { $, h, st, toast, modal, closeModal, registry, setHooks } from './core.js?v=6.1';
+import * as S from './sync.js?v=6.2';
+import * as D from './data.js?v=6.2';
+import { $, h, st, toast, modal, closeModal, registry, setHooks } from './core.js?v=6.2';
 // v5.1 sections (each registers its screens with core.registry)
-import './timer.js?v=6.1';
-import './classes.js?v=6.1';
-import './calendar.js?v=6.1';
-import './health.js?v=6.1';
-import './money.js?v=6.1';
-import './thai.js?v=6.1';
-import './shelf.js?v=6.1';
-import './games.js?v=6.1';
-import './review.js?v=6.1';
-import './settings.js?v=6.1';
-import './news.js?v=6.1';
-import { focusTodayCard } from './focus.js?v=6.1';
-import './revise.js?v=6.1';
-import * as L from './layouts.js?v=6.1';   // v6.0: the template's inner page layouts
-import { tickerHtml, todayTop, statLine, masthead, dockHtml } from './poster.js?v=6.1';
+import './timer.js?v=6.2';
+import './classes.js?v=6.2';
+import './calendar.js?v=6.2';
+import './health.js?v=6.2';
+import './money.js?v=6.2';
+import './thai.js?v=6.2';
+import './shelf.js?v=6.2';
+import './games.js?v=6.2';
+import './review.js?v=6.2';
+import './settings.js?v=6.2';
+import './news.js?v=6.2';
+import { focusTodayCard } from './focus.js?v=6.2';
+import './revise.js?v=6.2';
+import * as L from './layouts.js?v=6.2';   // v6.0: the template's inner page layouts
+import { tickerHtml, todayTop, statLine, masthead, dockHtml } from './poster.js?v=6.2';
 
 const app = $('#app');
 
@@ -163,7 +163,7 @@ function start() {
   clearInterval(pollTimer); pollTimer = setInterval(() => { if (document.visibilityState === 'visible') sync(); }, 60000);
 }
 async function startDemo() {
-  const { sampleDoc } = await import('./demo.js?v=6.1');
+  const { sampleDoc } = await import('./demo.js?v=6.2');
   Object.assign(st, { demo: true, doc: D.ensure(sampleDoc()), base: null, repo: 'demo (sample data)' });
   st.view = 'today'; render();
 }
@@ -192,6 +192,10 @@ function renderStatus() { const el = $('#status'); if (el) el.innerHTML = status
 let lastView = '';   // v5.4: the page fades in only when you move to another page
 function render() {
   if (!st.doc) return;
+  // v6.2: due recurring payments / old routines are brought up to date first; saved and synced like any edit
+  let prepped = false;
+  for (const f of registry.prep) { try { if (f(st.doc)) prepped = true; } catch (err) { console.error(err); } }
+  if (prepped && !st.demo && st.pass) { clearTimeout(saveTimer); saveTimer = setTimeout(persist, 300); clearTimeout(syncTimer); syncTimer = setTimeout(sync, 4000); }
   const NAV = navList();
   const allViews = { ...VIEWS, ...registry.views };
   const v = (st.view === 'all' || NAV.find((n) => n[0] === st.view)) && allViews[st.view] ? st.view : 'today';
@@ -229,8 +233,8 @@ const GROUPS = [
   ['Today', '#7C5CFF', ['today', 'review', 'journal', 'deadlines', 'games']],
   ['Plan', '#1E88E5', ['tasks', 'calendar', 'notes', 'classes', 'timer']],
   ['Career & learning', '#14B8A6', ['focus', 'revise', 'pc', 'news', 'shelf', 'bookmarks', 'thai']],
-  ['Health', '#E11D74', [['health', 'water', '💧', 'Water'], ['health', 'food', '🍽', 'Food'], ['health', 'fast', '⏳', 'Fasting'], ['health', 'sleep', '🌙', 'Sleep'],
-    ['health', 'mood', '💜', 'Mood'], ['health', 'habits', '🔥', 'Habits'], ['health', 'routines', '✨', 'Routines'], ['health', 'run', '🏃', 'Run']]],
+  ['Health', '#E11D74', [['health', 'habits', '🔥', 'Habits'], ['health', 'mood', '🌈', 'Mood'], ['health', 'sleep', '🌙', 'Sleep'],
+    ['health', 'food', '🍽', 'Food'], ['health', 'fast', '⏳', 'Fasting'], ['health', 'water', '💧', 'Water']]],
   ['Money', '#10B981', [['money', 'spend', '💸', 'Spending'], ['money', 'accounts', '🏦', 'Accounts'], ['money', 'cards', '💳', 'Credit cards'], ['money', 'owed', '🤝', 'Owed to me']]],
   ['App', '#F59E0B', ['settings']],
 ];

@@ -1,6 +1,6 @@
 // Weekly review — the same numbers, score and takeaways as the phone (Review.kt); your words saved in "reviews".
-import { st, h, register, changed, render, toast } from './core.js?v=6.1';
-import * as D from './data.js?v=6.1';
+import { st, h, register, changed, render, toast } from './core.js?v=6.2';
+import * as D from './data.js?v=6.2';
 
 const MOOD_SCORE = { GREAT: 5, GOOD: 4, CALM: 4, OKAY: 3, TIRED: 2, STRESSED: 2, LOW: 2, SAD: 1, ANGRY: 1 };
 const MOOD_EMOJI = { GREAT: '😄', GOOD: '🙂', CALM: '😌', OKAY: '😐', TIRED: '😴', STRESSED: '😤', LOW: '😔', SAD: '😢', ANGRY: '😠' };
@@ -42,7 +42,7 @@ export function weekStats(doc, start) {
     moodAvg: moods.length ? moods.reduce((s, m) => s + (MOOD_SCORE[m.m] || 3), 0) / moods.length : null, topMood: Object.entries(moodCount).sort((a, b) => b[1] - a[1])[0]?.[0],
     sleepAvg: nights.length ? Math.round(nights.reduce((s, n) => s + mins(n), 0) / nights.length) : null, sleepNights: nights.length,
     spent, spentPrev, topCategory: topCat, waterAvg: water.length ? Math.round(water.reduce((a, b) => a + b, 0) / water.length) : 0, waterGoalDays: water.filter((w) => w >= (doc.waterGoal ?? 4000)).length,
-    runs: (doc.runs || []).filter((r) => inW(r.t)).length, tracked: [...tracked.values()].reduce((a, b) => a + b, 0), topProject: topP && topP[1] > 0 ? (doc.projects.find((x) => x.id === topP[0])?.n || 'No project') : null,
+    runs: 0 /* v6.2: C25K removed (same as the phone) */, tracked: [...tracked.values()].reduce((a, b) => a + b, 0), topProject: topP && topP[1] > 0 ? (doc.projects.find((x) => x.id === topP[0])?.n || 'No project') : null,
     attended: cls.filter((c) => ['ATTENDED', 'PROXY'].includes(doc.attendance[D.classKey(c)])).length, missed: cls.filter((c) => doc.attendance[D.classKey(c)] === 'MISSED').length,
     pcUpdates: logs.length, companies: new Set(logs).size, edzterDays: days.filter((d) => (doc.edzterLog || {})[iso(d)] >= (doc.edzterGoal ?? 10)).length, goal,
   };

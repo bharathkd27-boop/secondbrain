@@ -1,9 +1,9 @@
 // v6.0 (Step 5) + v6.1 (Step 6): the inside of the pages laid out like the full template — numbered section boxes ("01 OVERDUE"),
 // tasks by urgency, the pipeline stage board, the Money net-position hero and the week timetable grid.
 // The sorting rules are the phone's Layouts.kt (web/test replays the phone's layout-vectors.json).
-import { st, h, register } from './core.js?v=6.1';
-import * as D from './data.js?v=6.1';
-import { balance, cardOwed, nextMonthDay } from './money.js?v=6.1';
+import { st, h, register } from './core.js?v=6.2';
+import * as D from './data.js?v=6.2';
+import { balance, cardOwed, nextMonthDay } from './money.js?v=6.2';
 
 const DAY = 86400000;
 const parseIso = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d).getTime(); };
